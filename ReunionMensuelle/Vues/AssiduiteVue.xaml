@@ -1,0 +1,85 @@
+<UserControl x:Class="ReunionMensuelle.Vues.AssiduiteVue"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vues="clr-namespace:ReunionMensuelle.Vues">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Titre}" Style="{StaticResource TitrePage}" />
+        <TabControl BorderBrush="{StaticResource Trait}" Background="{StaticResource Surface}">
+            <TabItem Header="Par membre" Padding="14,6">
+                <DockPanel Margin="12">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <CheckBox DockPanel.Dock="Right" Content="Seulement ceux qui ne viennent plus"
+                                  IsChecked="{Binding SeulementAbsents}" Margin="16,0,0,0" />
+                        <TextBlock Text="{Binding Explication}" Style="{StaticResource Aide}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DataGrid ItemsSource="{Binding Lignes}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Identifiant" Binding="{Binding Code, Mode=OneWay}" Width="Auto" />
+                            <DataGridTextColumn Header="Membre" Binding="{Binding NomComplet, Mode=OneWay}" Width="*" />
+                            <DataGridTemplateColumn Header="Situation" Width="120">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border CornerRadius="4" Padding="8,3" HorizontalAlignment="Left">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{StaticResource VertPale}" />
+                                                    <Setter Property="TextBlock.Foreground" Value="{StaticResource Vert}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Niveau}" Value="ASurveiller">
+                                                            <Setter Property="Background" Value="{StaticResource OrangePale}" />
+                                                            <Setter Property="TextBlock.Foreground" Value="{StaticResource Orange}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Niveau}" Value="NeVientPlus">
+                                                            <Setter Property="Background" Value="{StaticResource RougePale}" />
+                                                            <Setter Property="TextBlock.Foreground" Value="{StaticResource Rouge}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding NiveauTexte}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Absences de suite" Binding="{Binding AbsencesConsecutives, Mode=OneWay}"
+                                                Width="Auto" ElementStyle="{StaticResource ADroite}"
+                                                HeaderStyle="{StaticResource EnTeteDroite}" />
+                            <DataGridTextColumn Header="Présent" Binding="{Binding Presents, Mode=OneWay}" Width="Auto"
+                                                ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                            <DataGridTextColumn Header="Absent" Binding="{Binding Absents, Mode=OneWay}" Width="Auto"
+                                                ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                            <DataGridTextColumn Header="Excusé" Binding="{Binding Excuses, Mode=OneWay}" Width="Auto"
+                                                ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                            <DataGridTextColumn Header="Taux" Binding="{Binding Taux, Mode=OneWay}" Width="Auto"
+                                                ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                            <DataGridTextColumn Header="Dernière présence" Binding="{Binding DernierePresence, Mode=OneWay}" Width="Auto" />
+                            <DataGridTemplateColumn Header="" Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="WhatsApp" Padding="10,5"
+                                                Command="{Binding DataContext.MessageCommande, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Évolution des présences" Padding="14,6">
+                <DockPanel Margin="12">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="‹" Command="{Binding AnneePrecedente}" AutomationProperties.Name="Année précédente" />
+                            <TextBlock Text="{Binding Annee}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0" />
+                            <Button Content="›" Command="{Binding AnneeSuivante}" AutomationProperties.Name="Année suivante" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding TitreGraphique}" Style="{StaticResource TitreBloc}" VerticalAlignment="Center" Margin="0" />
+                    </DockPanel>
+                    <vues:GraphiqueBarres Donnees="{Binding Graphique}" MaxHeight="460" AutomationProperties.Name="{Binding TitreGraphique}"
+                                          Maximum="100" Suffixe=" %" />
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

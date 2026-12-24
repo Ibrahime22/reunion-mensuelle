@@ -1,0 +1,235 @@
+<UserControl x:Class="ReunionMensuelle.Vues.ReunionsVue"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Titre}" Style="{StaticResource TitrePage}" />
+        <TextBlock DockPanel.Dock="Top" Text="Votre rôle permet de consulter cet écran, pas de le modifier." Style="{StaticResource Aide}"
+                   Margin="0,-8,0,12" Visibility="{Binding LectureSeule, Converter={StaticResource Visible}}" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="240" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Bloc}" Padding="10">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Left" Content="‹" Command="{Binding AnneePrecedente}"
+                                AutomationProperties.Name="Année précédente" />
+                        <Button DockPanel.Dock="Right" Content="›" Command="{Binding AnneeSuivante}"
+                                AutomationProperties.Name="Année suivante" />
+                        <TextBlock Text="{Binding Annee}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DataGrid ItemsSource="{Binding Liste}" SelectedItem="{Binding Selection}" HeadersVisibility="None">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <ContentControl DockPanel.Dock="Right" VerticalAlignment="Center" Focusable="False">
+                                                <TextBlock Text="{Binding Statut}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource EncreDouce}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Statut}" Value="Terminée">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Vert}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Statut}" Value="Annulée">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Rouge}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </ContentControl>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Mois}" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Date}" Foreground="{StaticResource EncreDouce}" FontSize="12" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Bloc}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Button Content="Annuler" Command="{Binding AnnulerCommande}" Margin="8,0,0,0"
+                                    Visibility="{Binding PeutAnnuler, Converter={StaticResource Visible}}" />
+                            <Button Content="Rouvrir" Command="{Binding RouvrirCommande}" Margin="8,0,0,0"
+                                    Visibility="{Binding PeutRouvrir, Converter={StaticResource Visible}}" />
+                            <Button Content="Terminer la réunion" Command="{Binding TerminerCommande}" Margin="8,0,0,0"
+                                    Style="{StaticResource BoutonPrincipal}"
+                                    Visibility="{Binding PeutTerminer, Converter={StaticResource Visible}}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{Binding TitreReunion}" Style="{StaticResource TitreBloc}" Margin="0,0,0,2" />
+                            <TextBlock Text="{Binding DetailReunion}" Style="{StaticResource Aide}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,10,0,0">
+                        <Button Content="Procès-verbal (PDF)" Command="{Binding ProcesVerbalCommande}" Margin="0,0,8,8" />
+                        <Button Content="Copier l'invitation" Command="{Binding InvitationCommande}" Margin="0,0,8,8" />
+                        <Button Content="Invitation par courriel" Command="{Binding CourrielCommande}" Margin="0,0,8,8" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8"
+                                    Visibility="{Binding PeutAnnuler, Converter={StaticResource Visible}}">
+                            <DatePicker SelectedDate="{Binding NouvelleDate}" Width="130" AutomationProperties.Name="Nouvelle date" />
+                            <Button Content="Déplacer" Command="{Binding DeplacerCommande}" Margin="6,0,0,0" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,2,0,12" IsEnabled="{Binding PeutEcrire}">
+                        <TextBlock Text="Lieu" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource EncreDouce}" />
+                        <TextBox Text="{Binding Lieu, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Lieu" />
+                    </DockPanel>
+                    <TabControl BorderBrush="{StaticResource Trait}" Background="{StaticResource Surface}">
+                        <TabItem Header="Présences" Padding="14,6">
+                            <DockPanel Margin="8">
+                                <DockPanel DockPanel.Dock="Top" Margin="0,4,0,10" IsEnabled="{Binding SaisiePossible}">
+                                    <Button DockPanel.Dock="Right" Content="Marquer les autres présents"
+                                            Command="{Binding TousPresentsCommande}" />
+                                    <TextBlock Text="{Binding Bilan}" VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                </DockPanel>
+                                <DataGrid ItemsSource="{Binding Presences}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Identifiant" Binding="{Binding Code, Mode=OneWay}" Width="Auto" />
+                                        <DataGridTextColumn Header="Membre" Binding="{Binding NomComplet, Mode=OneWay}" Width="*" />
+                                        <DataGridTemplateColumn Header="Présence" Width="Auto">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal"
+                                                            IsEnabled="{Binding DataContext.SaisiePossible, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                                        <RadioButton Content="Présent" Style="{StaticResource Choix}"
+                                                                     Background="{StaticResource Vert}"
+                                                                     IsChecked="{Binding EstPresent, UpdateSourceTrigger=PropertyChanged}" />
+                                                        <RadioButton Content="Absent" Style="{StaticResource Choix}"
+                                                                     Background="{StaticResource Rouge}"
+                                                                     IsChecked="{Binding EstAbsent, UpdateSourceTrigger=PropertyChanged}" />
+                                                        <RadioButton Content="Excusé" Style="{StaticResource Choix}"
+                                                                     Background="{StaticResource Orange}"
+                                                                     IsChecked="{Binding EstExcuse, UpdateSourceTrigger=PropertyChanged}" />
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="Motif de l'absence" Width="*">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Grid IsEnabled="{Binding DataContext.SaisiePossible, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                                        <TextBox Text="{Binding Motif, UpdateSourceTrigger=LostFocus}"
+                                                             IsEnabled="{Binding MotifPossible}"
+                                                             AutomationProperties.Name="Motif de l'absence" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </TabItem>
+                        <TabItem Header="Points débattus" Padding="14,6">
+                            <DockPanel Margin="8">
+                                <DockPanel DockPanel.Dock="Top" Margin="0,4,0,6" IsEnabled="{Binding SaisiePossible}">
+                                    <Button DockPanel.Dock="Right" Content="Ajouter" Command="{Binding AjouterPointCommande}"
+                                            Style="{StaticResource BoutonPrincipal}" Margin="8,0,0,0" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <TextBox Text="{Binding NouvellesMinutes, UpdateSourceTrigger=PropertyChanged}" Width="48"
+                                                 Margin="8,0,6,0" AutomationProperties.Name="Durée prévue en minutes" />
+                                        <TextBlock Text="min" VerticalAlignment="Center" Foreground="{StaticResource EncreDouce}" />
+                                    </StackPanel>
+                                    <TextBlock Text="Sujet" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               Foreground="{StaticResource EncreDouce}" />
+                                    <TextBox Text="{Binding NouveauPoint, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="Sujet du nouveau point">
+                                        <TextBox.InputBindings>
+                                            <KeyBinding Key="Enter" Command="{Binding AjouterPointCommande}" />
+                                        </TextBox.InputBindings>
+                                    </TextBox>
+                                </DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="{Binding DureePrevue}" Margin="0,0,0,12">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource EncreDouce}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding DureeDepassee}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource Rouge}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Points}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,8,24"
+                                              IsEnabled="{Binding DataContext.SaisiePossible, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="32" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="12" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <TextBlock Text="{Binding Numero}" FontSize="16" FontWeight="SemiBold"
+                                                               VerticalAlignment="Center" Foreground="{StaticResource Accent}" />
+                                                    <DockPanel Grid.Column="1" Grid.ColumnSpan="3">
+                                                        <Button DockPanel.Dock="Right" Content="Supprimer" Margin="8,0,0,0"
+                                                                Command="{Binding DataContext.SupprimerPointCommande, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}" />
+                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                            <TextBox Text="{Binding Minutes, UpdateSourceTrigger=LostFocus}" Width="48"
+                                                                     Margin="8,0,6,0" AutomationProperties.Name="Durée prévue en minutes" />
+                                                            <TextBlock Text="min" VerticalAlignment="Center"
+                                                                       Foreground="{StaticResource EncreDouce}" />
+                                                        </StackPanel>
+                                                        <TextBox Text="{Binding Sujet, UpdateSourceTrigger=LostFocus}" FontWeight="SemiBold"
+                                                                 AutomationProperties.Name="Sujet" />
+                                                    </DockPanel>
+                                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="Discussion"
+                                                               Style="{StaticResource Etiquette}" />
+                                                    <TextBlock Grid.Row="1" Grid.Column="3" Text="Décision prise"
+                                                               Style="{StaticResource Etiquette}" />
+                                                    <TextBox Grid.Row="2" Grid.Column="1"
+                                                             Text="{Binding Discussion, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True"
+                                                             TextWrapping="Wrap" MinHeight="72" VerticalContentAlignment="Top"
+                                                             AutomationProperties.Name="Discussion" />
+                                                    <TextBox Grid.Row="2" Grid.Column="3"
+                                                             Text="{Binding Decision, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True"
+                                                             TextWrapping="Wrap" MinHeight="72" VerticalContentAlignment="Top"
+                                                             AutomationProperties.Name="Décision prise" />
+                                                    <WrapPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Margin="0,8,0,0">
+                                                        <TextBlock Text="Responsable" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                                   Foreground="{StaticResource EncreDouce}" />
+                                                        <TextBox Text="{Binding Responsable, UpdateSourceTrigger=LostFocus}" Width="170"
+                                                                 Margin="0,0,16,0" AutomationProperties.Name="Responsable" />
+                                                        <TextBlock Text="Échéance" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                                   Foreground="{StaticResource EncreDouce}" />
+                                                        <DatePicker SelectedDate="{Binding Echeance}" Width="130" Margin="0,0,16,0"
+                                                                    AutomationProperties.Name="Échéance" />
+                                                        <CheckBox Content="Décision faite" IsChecked="{Binding Fait}"
+                                                                  VerticalAlignment="Center" />
+                                                    </WrapPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </TabItem>
+                    </TabControl>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

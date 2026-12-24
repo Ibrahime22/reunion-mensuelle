@@ -1,0 +1,92 @@
+<UserControl x:Class="ReunionMensuelle.Vues.MembresVue"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+            <Button DockPanel.Dock="Right" Content="Nouvelle inscription" Command="{Binding NouveauCommande}"
+                    IsEnabled="{Binding PeutEcrire}" />
+            <TextBlock Text="{Binding Titre}" Style="{StaticResource TitrePage}" Margin="0" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Votre rôle permet de modifier seulement la cotisation des membres." Style="{StaticResource Aide}"
+                   Margin="0,-8,0,12" Visibility="{Binding LectureSeule, Converter={StaticResource Visible}}" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Bloc}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <CheckBox DockPanel.Dock="Right" Content="Inclure les anciens" IsChecked="{Binding AvecAnciens}" Margin="16,0,0,0" />
+                        <TextBlock Text="Rechercher" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource EncreDouce}" />
+                        <TextBox Text="{Binding Recherche, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Rechercher" />
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding Compte}" Style="{StaticResource Aide}" Margin="0,10,0,0" />
+                    <DataGrid ItemsSource="{Binding Liste}" SelectedItem="{Binding Selection}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Identifiant" Binding="{Binding Code, Mode=OneWay}" Width="Auto" />
+                            <DataGridTextColumn Header="Nom" Binding="{Binding Nom, Mode=OneWay}" Width="1.1*" />
+                            <DataGridTextColumn Header="Prénom" Binding="{Binding Prenom, Mode=OneWay}" Width="1.2*" />
+                            <DataGridTextColumn Header="Numéro" Binding="{Binding Telephone, Mode=OneWay}" Width="1.2*" />
+                            <DataGridTextColumn Header="Quartier" Binding="{Binding Quartier, Mode=OneWay}" Width="*" />
+                            <DataGridTextColumn Header="Commune" Binding="{Binding Commune, Mode=OneWay}" Width="*" />
+                            <DataGridTextColumn Header="Pays" Binding="{Binding Pays, Mode=OneWay}" Width="0.8*" />
+                            <DataGridTextColumn Header="Cotisation" Binding="{Binding CotisationMensuelle, Mode=OneWay, StringFormat=N0}" Width="Auto"
+                                                ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Bloc}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,6,0">
+                        <TextBlock Text="{Binding TitreFiche}" Style="{StaticResource TitreBloc}" Margin="0,0,0,2" />
+                        <TextBlock Text="{Binding CodeFiche}" Style="{StaticResource Aide}" />
+                        <TextBlock Text="{Binding InfoDepart}" Foreground="{StaticResource Orange}" TextWrapping="Wrap"
+                                   Visibility="{Binding PeutRevenir, Converter={StaticResource Visible}}" />
+                        <Button Content="Voir le dossier complet" Command="{Binding DossierCommande}" Margin="0,10,0,0"
+                                Visibility="{Binding ASelection, Converter={StaticResource Visible}}" />
+                        <StackPanel IsEnabled="{Binding PeutEcrire}">
+                            <TextBlock Text="Nom" Style="{StaticResource Etiquette}" />
+                            <TextBox Text="{Binding Nom, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom" />
+                            <TextBlock Text="Prénom" Style="{StaticResource Etiquette}" />
+                            <TextBox Text="{Binding Prenom, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Prénom" />
+                            <TextBlock Text="Numéro de téléphone" Style="{StaticResource Etiquette}" />
+                            <TextBox Text="{Binding Telephone, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="Numéro de téléphone" />
+                            <TextBlock Text="Quartier" Style="{StaticResource Etiquette}" />
+                            <TextBox Text="{Binding Quartier, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Quartier" />
+                            <TextBlock Text="Commune" Style="{StaticResource Etiquette}" />
+                            <TextBox Text="{Binding Commune, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Commune" />
+                            <TextBlock Text="Pays" Style="{StaticResource Etiquette}" />
+                            <TextBox Text="{Binding Pays, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Pays" />
+                            <TextBlock Text="Courriel (facultatif)" Style="{StaticResource Etiquette}" />
+                            <TextBox Text="{Binding Courriel, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="Courriel (facultatif)" />
+                            <CheckBox IsChecked="{Binding SansWhatsapp}" Margin="0,10,0,0"
+                                      Content="N'a pas WhatsApp : rappels par SMS" />
+                            <TextBlock Text="Langue des messages" Style="{StaticResource Etiquette}" />
+                            <ComboBox ItemsSource="{Binding Langues}" SelectedIndex="{Binding IndexLangue}" AutomationProperties.Name="Langue des messages" />
+                            <TextBlock Text="Date d'inscription" Style="{StaticResource Etiquette}" />
+                            <DatePicker SelectedDate="{Binding DateInscription}" AutomationProperties.Name="Date d'inscription" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding LibelleCotisation}" Style="{StaticResource Etiquette}" />
+                        <TextBox IsEnabled="{Binding CotisationModifiable}" Text="{Binding Cotisation, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Cotisation mensuelle" />
+                        <Button Content="Enregistrer la cotisation" Command="{Binding EnregistrerCotisationCommande}" Style="{StaticResource BoutonPrincipal}"
+                                Margin="0,18,0,0" Visibility="{Binding CotisationSeule, Converter={StaticResource Visible}}" />
+                        <StackPanel IsEnabled="{Binding PeutEcrire}">
+                            <Button Content="{Binding TexteEnregistrer}" Command="{Binding EnregistrerCommande}"
+                                    Style="{StaticResource BoutonPrincipal}" Margin="0,18,0,0" />
+                            <Button Content="Marquer comme parti" Command="{Binding DepartCommande}" Margin="0,8,0,0"
+                                    Visibility="{Binding PeutPartir, Converter={StaticResource Visible}}" />
+                            <Button Content="Réintégrer le membre" Command="{Binding ReintegrerCommande}" Margin="0,8,0,0"
+                                    Visibility="{Binding PeutRevenir, Converter={StaticResource Visible}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

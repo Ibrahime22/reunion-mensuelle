@@ -1,0 +1,8 @@
+bin/
+obj/
+.vs/
+publication/
+donnees/
+.env
+*.user
+*.db

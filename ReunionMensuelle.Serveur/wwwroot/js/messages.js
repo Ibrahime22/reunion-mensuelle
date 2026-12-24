@@ -1,0 +1,57 @@
+// Messages envoyés aux membres (WhatsApp, SMS, courriel), dans la langue choisie dans la fiche de chaque membre.
+// Ces textes ne passent pas par la traduction de l'écran : ils suivent la langue du membre, pas celle de l'administrateur.
+
+const formats = {
+  fr: new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+  en: new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+};
+const nombres = new Intl.NumberFormat('fr-CA', { maximumFractionDigits: 2 });
+
+/** Date longue dans la langue du message (« dimanche 3 janvier 2027 », « Sunday 3 January 2027 »). */
+export const dateDans = (langue, iso) => {
+  const t = formats[langue === 'en' ? 'en' : 'fr'].format(new Date(iso + 'T00:00:00Z'));
+  return langue === 'en' ? t : t.replace(/ 1 /, ' 1er ');
+};
+export const somme = (v, devise) => `${nombres.format(v)} ${devise}`;
+
+const MODELES = {
+  rappel: {
+    fr: v => `Bonjour ${v.nom},\n\nSauf erreur de notre part, il reste ${v.montant} de cotisation à régler (${v.mois} mois). Si vous avez déjà payé, dites-le-nous pour corriger.\n\nMerci, ${v.groupe}`,
+    en: v => `Hello ${v.nom},\n\nUnless we are mistaken, ${v.montant} of contributions remain to be paid (${v.mois} month${v.mois > 1 ? 's' : ''}). If you have already paid, please tell us so we can correct it.\n\nThank you, ${v.groupe}`
+  },
+  absences: {
+    fr: v => `Bonjour ${v.nom},\n\nNous ne vous avons pas vu aux dernières réunions. Nous espérons que tout va bien et serions heureux de vous revoir.\n\n${v.groupe}`,
+    en: v => `Hello ${v.nom},\n\nWe have not seen you at the last meetings. We hope all is well and would be happy to see you again.\n\n${v.groupe}`
+  },
+  lien: {
+    fr: v => `Bonjour ${v.nom},\n\nVoici votre page personnelle (${v.groupe}). Vous y verrez vos cotisations, vos présences, les annonces et les collectes :\n${v.lien}\n\nCe lien est personnel, ne le partagez pas.`,
+    en: v => `Hello ${v.nom},\n\nHere is your personal page (${v.groupe}). You will find your contributions, your attendance, announcements and collections:\n${v.lien}\n\nThis link is personal, please do not share it.`
+  },
+  collecte: {
+    fr: v => `Bonjour ${v.nom},\n\n${v.groupe} organise une collecte : ${v.titre}.${v.motif ? `\n${v.motif}` : ''}\n\n${v.demande ? `Montant demandé à chaque membre : ${v.demande}.` : 'Chacun donne ce qu\'il peut.'}${v.donne ? ` Vous avez déjà donné ${v.donne}, merci.` : ''}${v.echeance ? `\nDate limite : ${v.echeance}.` : ''}\n\nMerci pour votre soutien.`,
+    en: v => `Hello ${v.nom},\n\n${v.groupe} is organising a collection: ${v.titre}.${v.motif ? `\n${v.motif}` : ''}\n\n${v.demande ? `Amount requested from each member: ${v.demande}.` : 'Everyone gives what they can.'}${v.donne ? ` You have already given ${v.donne}, thank you.` : ''}${v.echeance ? `\nDeadline: ${v.echeance}.` : ''}\n\nThank you for your support.`
+  },
+  invitation: {
+    fr: v => `Bonjour,\n\nLa réunion (${v.groupe}) aura lieu le ${v.date}, de 8 h 30 à 10 h (heure de Guinée).${v.lieu ? `\nLieu : ${v.lieu}` : ''}${v.ordre ? `\n\nOrdre du jour :\n${v.ordre}` : ''}\n\nMerci de prévenir en cas d'absence.`,
+    en: v => `Hello,\n\nThe meeting (${v.groupe}) will take place on ${v.date}, from 8:30 to 10:00 a.m. (Guinea time).${v.lieu ? `\nPlace: ${v.lieu}` : ''}${v.ordre ? `\n\nAgenda:\n${v.ordre}` : ''}\n\nPlease let us know if you cannot come.`
+  },
+  invitationSms: {
+    fr: v => `${v.groupe} : réunion le ${v.date}, de 8 h 30 à 10 h (heure de Guinée).${v.lieu ? ` Lieu : ${v.lieu}.` : ''} Merci de prévenir en cas d'absence.`,
+    en: v => `${v.groupe}: meeting on ${v.date}, 8:30 to 10:00 a.m. (Guinea time).${v.lieu ? ` Place: ${v.lieu}.` : ''} Please tell us if you cannot come.`
+  },
+  annonce: {
+    fr: v => `${v.groupe} : ${v.titre}\n\n${v.texte}`,
+    en: v => `${v.groupe}: ${v.titre}\n\n${v.texte}`
+  }
+};
+
+/** Texte d'un message dans la langue « fr » ou « en ». Les dates (v.date, v.echeance) sont données en AAAA-MM-JJ. */
+export function message(cle, langue, v) {
+  const l = langue === 'en' ? 'en' : 'fr';
+  const valeurs = { ...v };
+  for (const k of ['date', 'echeance']) if (valeurs[k] && /^\d{4}-\d{2}-\d{2}$/.test(valeurs[k])) valeurs[k] = dateDans(l, valeurs[k]);
+  return MODELES[cle][l](valeurs);
+}
+
+/** Les deux versions l'une sous l'autre, pour un message collé dans un groupe où les deux langues sont parlées. */
+export const bilingue = (cle, v) => `${message(cle, 'fr', v)}\n\n— English —\n\n${message(cle, 'en', v)}`;

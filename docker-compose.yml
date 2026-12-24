@@ -1,0 +1,48 @@
+# Serveur de la réunion mensuelle + Caddy, qui obtient et renouvelle seul le certificat HTTPS.
+services:
+  reunion:
+    build: .
+    restart: unless-stopped
+    environment:
+      CodeInstallation: ${CODE_INSTALLATION:?Definissez CODE_INSTALLATION dans le fichier .env}
+      DOMAINE: ${DOMAINE}
+      # Copie chiffrée chaque nuit hors du serveur (laisser vide pour ne pas l'activer).
+      SAUVEGARDE_PHRASE: ${SAUVEGARDE_PHRASE:-}
+      SAUVEGARDE_S3_URL: ${SAUVEGARDE_S3_URL:-}
+      SAUVEGARDE_S3_SEAU: ${SAUVEGARDE_S3_SEAU:-}
+      SAUVEGARDE_S3_REGION: ${SAUVEGARDE_S3_REGION:-}
+      SAUVEGARDE_S3_CLE: ${SAUVEGARDE_S3_CLE:-}
+      SAUVEGARDE_S3_SECRET: ${SAUVEGARDE_S3_SECRET:-}
+      # SMS (facultatif) : orange ou twilio.
+      SMS_FOURNISSEUR: ${SMS_FOURNISSEUR:-}
+      ORANGE_CLIENT_ID: ${ORANGE_CLIENT_ID:-}
+      ORANGE_CLIENT_SECRET: ${ORANGE_CLIENT_SECRET:-}
+      ORANGE_EXPEDITEUR: ${ORANGE_EXPEDITEUR:-}
+      ORANGE_NOM: ${ORANGE_NOM:-}
+      TWILIO_SID: ${TWILIO_SID:-}
+      TWILIO_JETON: ${TWILIO_JETON:-}
+      TWILIO_NUMERO: ${TWILIO_NUMERO:-}
+      # Alertes au président par courriel (facultatif ; les notifications arrivent de toute façon sur ses appareils).
+      ALERTE_COURRIEL: ${ALERTE_COURRIEL:-}
+      SMTP_HOTE: ${SMTP_HOTE:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_UTILISATEUR: ${SMTP_UTILISATEUR:-}
+      SMTP_MOT_DE_PASSE: ${SMTP_MOT_DE_PASSE:-}
+      SMTP_EXPEDITEUR: ${SMTP_EXPEDITEUR:-}
+    volumes:
+      - donnees:/donnees
+    # Pas de « ports » : le serveur n'est joignable que par Caddy, donc toujours en HTTPS.
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAINE:?Definissez DOMAINE dans le fichier .env} --to reunion:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificats:/data
+
+volumes:
+  donnees:
+  certificats:
