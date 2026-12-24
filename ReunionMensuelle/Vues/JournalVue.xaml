@@ -1,0 +1,32 @@
+<UserControl x:Class="ReunionMensuelle.Vues.JournalVue"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Titre}" Style="{StaticResource TitrePage}" />
+        <Border Style="{StaticResource Bloc}">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <Button DockPanel.Dock="Right" Content="Chercher" Command="{Binding ChercherCommande}" Margin="8,0,0,0" />
+                    <TextBlock Text="Rechercher" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource EncreDouce}" />
+                    <TextBox Text="{Binding Recherche, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Rechercher">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding ChercherCommande}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="Les 500 actions les plus récentes qui correspondent à la recherche."
+                           Style="{StaticResource Aide}" Margin="0,10,0,0" />
+                <DataGrid ItemsSource="{Binding Lignes}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Date et heure" Binding="{Binding Quand, Mode=OneWay, StringFormat=yyyy-MM-dd HH:mm}"
+                                            Width="Auto" />
+                        <DataGridTextColumn Header="Par" Binding="{Binding Auteur, Mode=OneWay}" Width="160" />
+                        <DataGridTextColumn Header="Action" Binding="{Binding Action, Mode=OneWay}" Width="200" />
+                        <DataGridTextColumn Header="Détail" Binding="{Binding Detail, Mode=OneWay}" Width="*"
+                                            ElementStyle="{StaticResource ALaLigne}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</UserControl>

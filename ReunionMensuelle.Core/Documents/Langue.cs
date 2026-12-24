@@ -1,0 +1,124 @@
+using System.Globalization;
+
+namespace ReunionMensuelle.Core;
+
+/// <summary>Textes des documents (PDF, Excel) et des messages, en français ou en anglais.</summary>
+public sealed class Langue
+{
+    public static readonly Langue Francais = new("fr"), Anglais = new("en");
+    public string Code { get; }
+    public bool EstAnglais => Code == "en";
+    private readonly CultureInfo _culture;
+
+    private Langue(string code)
+    {
+        Code = code;
+        _culture = CultureInfo.GetCultureInfo(code == "en" ? "en-GB" : "fr-FR");
+    }
+
+    public static Langue De(string? code) => code is "en" or "EN" ? Anglais : Francais;
+
+    /// <summary>Traduit un texte français (avec des {0}, {1}… à remplir). Un texte inconnu reste en français.</summary>
+    public string T(string francais, params object?[] valeurs)
+    {
+        var modele = EstAnglais && Dictionnaire.TryGetValue(francais, out var en) ? en : francais;
+        return valeurs.Length == 0 ? modele : string.Format(CultureInfo.InvariantCulture, modele, valeurs);
+    }
+
+    public string NomMois(int mois) => EstAnglais ? _culture.DateTimeFormat.GetMonthName(mois) : Calendrier.NomMois(mois);
+    public string MoisAnnee(int annee, int mois) => $"{NomMois(mois)} {annee}";
+    public string DateLongue(DateOnly date) => EstAnglais ? date.ToString("dddd d MMMM yyyy", _culture) : Calendrier.DateLongue(date);
+    public string Horaire => EstAnglais ? "8:30 to 10:00 a.m." : Calendrier.Horaire;
+
+    private static readonly Dictionary<string, string> Dictionnaire = new()
+    {
+        // Procès-verbal
+        ["Procès-verbal, {0}, {1}"] = "Minutes, {0}, {1}",
+        ["Procès-verbal de réunion"] = "Meeting minutes",
+        ["Réunion du {0}, {1}"] = "Meeting of {0}, {1}",
+        ["Lieu : {0}"] = "Place: {0}",
+        ["Version provisoire : la réunion n'est pas encore terminée."] = "Draft: the meeting is not finished yet.",
+        ["Aucun"] = "None",
+        ["{0} (motif : {1})"] = "{0} (reason: {1})",
+        ["Présents"] = "Present",
+        ["Absents excusés"] = "Excused",
+        ["Absents"] = "Absent",
+        ["Points débattus ({0})"] = "Items discussed ({0})",
+        ["Aucun point enregistré."] = "No item recorded.",
+        ["Décision : {0}"] = "Decision: {0}",
+        ["responsable : {0}"] = "in charge: {0}",
+        ["échéance : {0}"] = "due: {0}",
+        ["Suivi : {0}"] = "Follow-up: {0}", ["Suivi"] = "Follow-up", ["Adopté"] = "Adopted", ["Rejeté"] = "Rejected", ["Égalité"] = "Tie", ["Aucun vote"] = "No vote",
+        ["Somme totale de la réunion"] = "Total group balance", ["Total des entrées"] = "Total income", ["Total des dépenses"] = "Total expenses",
+        ["Vote : {0}"] = "Vote: {0}",
+        [" Dont en ligne : pour {0}, contre {1}, abstention {2}."] = " Online: for {0}, against {1}, abstain {2}.",
+        ["Le président"] = "The president",
+        ["Le secrétaire"] = "The secretary",
+        ["Signature :\u00A0"] = "Signature:\u00A0",
+        // Reçu
+        ["Reçu {0}, {1}"] = "Receipt {0}, {1}",
+        ["Reçu de cotisation n° {0}"] = "Contribution receipt no. {0}",
+        ["Reçu de : {0}, identifiant {1}"] = "Received from: {0}, ID {1}",
+        ["Adresse : {0}"] = "Address: {0}",
+        ["Date du paiement : {0}"] = "Payment date: {0}",
+        ["Mode de paiement : {0}"] = "Payment method: {0}",
+        ["Référence de la transaction : {0}"] = "Transaction reference: {0}",
+        ["Mois de cotisation"] = "Month",
+        ["Montant"] = "Amount",
+        ["Total reçu : {0}"] = "Total received: {0}",
+        ["Encaissé par : {0}"] = "Received by: {0}",
+        ["Signature : ______________________________"] = "Signature: ______________________________",
+        ["Comptant"] = "Cash", ["Virement"] = "Bank transfer", ["Autre"] = "Other",
+        // Rapport annuel
+        ["Rapport {0}, {1}"] = "Report {0}, {1}",
+        ["Rapport de l'année {0}"] = "Annual report {0}",
+        ["Année en cours : situation au {0}."] = "Current year: situation on {0}.",
+        ["Argent de la réunion"] = "Group funds",
+        ["Somme au début de l'année"] = "Balance at the start of the year",
+        ["Argent reçu"] = "Money received",
+        ["Argent dépensé"] = "Money spent",
+        ["Somme totale aujourd'hui"] = "Total balance today",
+        ["Somme à la fin de l'année"] = "Balance at the end of the year",
+        ["Dont, avant l'utilisation du logiciel : {0} reçus et {1} dépensés."] = "Of which, before using the software: {0} received and {1} spent.",
+        ["Mois par mois"] = "Month by month",
+        ["Mois"] = "Month", ["Reçu"] = "Received", ["Dépensé"] = "Spent", ["Somme totale"] = "Balance",
+        ["Dépenses et autres entrées"] = "Expenses and other income",
+        ["Date"] = "Date", ["Libellé"] = "Description", ["Entrée"] = "Income", ["Dépense"] = "Expense",
+        ["Présences aux réunions"] = "Meeting attendance",
+        ["Aucune réunion terminée n'est enregistrée pour cette année."] = "No finished meeting is recorded for this year.",
+        ["Réunion"] = "Meeting", ["Membres"] = "Members", ["Part"] = "Share",
+        ["Réunions tenues : {0}. Présence moyenne : {1} %."] = "Meetings held: {0}. Average attendance: {1}%.",
+        ["Décisions prises ({0})"] = "Decisions taken ({0})",
+        ["Aucune décision n'est enregistrée pour cette année."] = "No decision is recorded for this year.",
+        ["Sujet"] = "Subject", ["Décision"] = "Decision", ["Fait"] = "Done", ["À faire"] = "To do",
+        ["{0} (responsable : {1})"] = "{0} (in charge: {1})",
+        // Classeur Excel
+        ["Cotisations {0}"] = "Contributions {0}",
+        ["Identifiant"] = "ID", ["Membre"] = "Member", ["Dû"] = "Due", ["Payé"] = "Paid", ["Reste"] = "Remaining", ["Statut"] = "Status",
+        ["Dernier paiement"] = "Last payment", ["Totaux par mois"] = "Totals by month", ["Attendu"] = "Expected", ["Collecté"] = "Collected",
+        ["Caisse"] = "Funds", ["Type"] = "Type", ["Enregistré par"] = "Recorded by", ["Bilan par année"] = "Summary by year", ["Année"] = "Year",
+        ["Entrées"] = "Income", ["Dépenses"] = "Expenses", ["Solde à la fin de l'année"] = "Year-end balance",
+        ["Nom"] = "Last name", ["Prénom"] = "First name", ["Téléphone"] = "Phone", ["Quartier"] = "District", ["Commune"] = "Town",
+        ["Pays"] = "Country", ["Inscription"] = "Joined", ["Départ"] = "Left", ["Cotisation"] = "Contribution",
+        ["Payée"] = "Paid", ["Partielle"] = "Partial", ["Non payée"] = "Unpaid", ["Exempté"] = "Exempt", ["En avance"] = "In advance",
+        ["Collectes"] = "Collections", ["Collecte"] = "Collection", ["Donné"] = "Given", ["Mode"] = "Method", ["Référence"] = "Reference",
+        // Rapport du trésorier
+        ["Rapport du trésorier, {0}, {1}"] = "Treasurer's report, {0}, {1}",
+        ["Rapport du trésorier"] = "Treasurer's report",
+        ["Pour la réunion du {0}. Situation au {1}."] = "For the meeting of {0}. Situation on {1}.",
+        ["Depuis la dernière réunion ({0})"] = "Since the last meeting ({0})",
+        ["Rien n'a été encaissé ni dépensé depuis la dernière réunion."] = "Nothing was received or spent since the last meeting.",
+        ["Cotisations de {0}"] = "Contributions for {0}",
+        ["{0} payées sur {1} attendus ({2} membres sur {3} à jour pour ce mois)."] = "{0} paid out of {1} expected ({2} of {3} members up to date for this month).",
+        ["Membres en retard ({0})"] = "Members behind ({0})",
+        ["Aucun membre n'est en retard."] = "No member is behind.",
+        ["Mois en retard"] = "Months behind", ["Montant dû"] = "Amount due",
+        ["Amendes non payées ({0})"] = "Unpaid fines ({0})", ["Motif"] = "Reason",
+        ["Prêts en cours ({0})"] = "Loans outstanding ({0})", ["Prêté"] = "Lent", ["Remboursé"] = "Repaid",
+        ["Collectes ouvertes ({0})"] = "Open collections ({0})", ["Demandé"] = "Requested", ["Donateurs"] = "Donors",
+        ["{0} sur {1}"] = "{0} of {1}", ["Libre"] = "Free amount",
+        ["Préparé par : {0}"] = "Prepared by: {0}",
+        ["Ouverte le {0}."] = "Opened on {0}.", ["Date limite : {0}."] = "Deadline: {0}.", ["Chacun donne ce qu'il veut."] = "Everyone gives what they wish.",
+        ["{0} demandés à chaque membre."] = "{0} requested from each member.", ["Reçu : {0}, de {1} membres sur {2}."] = "Received: {0}, from {1} of {2} members.",
+    };
+}

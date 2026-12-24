@@ -1,0 +1,183 @@
+<UserControl x:Class="ReunionMensuelle.Vues.CotisationsVue"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vues="clr-namespace:ReunionMensuelle.Vues">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="‹" Command="{Binding AnneePrecedente}" AutomationProperties.Name="Année précédente" />
+                <TextBlock Text="{Binding Annee}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0" />
+                <Button Content="›" Command="{Binding AnneeSuivante}" AutomationProperties.Name="Année suivante" />
+            </StackPanel>
+            <Button DockPanel.Dock="Right" Content="Exporter l'année (Excel)" Command="{Binding ExporterCommande}" Margin="0,0,20,0" />
+            <TextBlock Text="{Binding Titre}" Style="{StaticResource TitrePage}" Margin="0" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Votre rôle permet de consulter cet écran, pas de le modifier." Style="{StaticResource Aide}"
+                   Margin="0,-8,0,12" Visibility="{Binding LectureSeule, Converter={StaticResource Visible}}" />
+        <TabControl BorderBrush="{StaticResource Trait}" Background="{StaticResource Surface}">
+            <TabItem Header="Paiements du mois" Padding="14,6">
+                <DockPanel Margin="12">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <ComboBox ItemsSource="{Binding NomsMois}" SelectedIndex="{Binding IndexMois}" Width="150"
+                                  VerticalAlignment="Center" AutomationProperties.Name="Mois" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <StackPanel Margin="0,0,32,0">
+                                <TextBlock Text="Somme cotisée" Style="{StaticResource Aide}" />
+                                <TextBlock Text="{Binding TotalMoisTexte}" Style="{StaticResource Chiffre}" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,32,0">
+                                <TextBlock Text="Somme attendue" Style="{StaticResource Aide}" />
+                                <TextBlock Text="{Binding AttenduMoisTexte}" Style="{StaticResource Chiffre}" />
+                            </StackPanel>
+                            <StackPanel Margin="0">
+                                <TextBlock Text="Reste à recevoir" Style="{StaticResource Aide}" />
+                                <TextBlock Text="{Binding ResteMoisTexte}" Style="{StaticResource Chiffre}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding PeutEcrire}">
+                            <TextBlock Text="Payé le" VerticalAlignment="Center" Margin="20,0,6,0" Foreground="{StaticResource EncreDouce}" />
+                            <DatePicker SelectedDate="{Binding DateVersement}" Width="130" AutomationProperties.Name="Date du paiement" />
+                            <TextBlock Text="par" VerticalAlignment="Center" Margin="10,0,6,0" Foreground="{StaticResource EncreDouce}" />
+                            <ComboBox ItemsSource="{Binding ModesPaiement}" SelectedItem="{Binding Mode}" Width="140"
+                                      AutomationProperties.Name="Mode de paiement" />
+                        </StackPanel>
+                        <TextBlock Text="Rechercher" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource EncreDouce}" />
+                        <TextBox Text="{Binding Recherche, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Rechercher" />
+                    </DockPanel>
+                    <DataGrid ItemsSource="{Binding Lignes}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Identifiant" Binding="{Binding Code, Mode=OneWay}" Width="Auto" />
+                            <DataGridTextColumn Header="Membre" Binding="{Binding NomComplet, Mode=OneWay}" Width="*" />
+                            <DataGridTextColumn Header="Dû" Binding="{Binding Du, Mode=OneWay}" Width="Auto"
+                                                ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                            <DataGridTextColumn Header="Payé" Binding="{Binding Paye, Mode=OneWay}" Width="Auto"
+                                                ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                            <DataGridTextColumn Header="Reste" Binding="{Binding Reste, Mode=OneWay}" Width="Auto"
+                                                ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                            <DataGridTemplateColumn Header="Statut" Width="95">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Statut}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{StaticResource EncreDouce}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Statut}" Value="Payée">
+                                                            <Setter Property="Foreground" Value="{StaticResource Vert}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Statut}" Value="Partielle">
+                                                            <Setter Property="Foreground" Value="{StaticResource Orange}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Statut}" Value="Non payée">
+                                                            <Setter Property="Foreground" Value="{StaticResource Rouge}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Dernier paiement" Binding="{Binding DernierPaiement, Mode=OneWay}" Width="Auto" />
+                            <DataGridTemplateColumn Header="Encaisser" Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" IsEnabled="{Binding ResteAPayer}">
+                                            <TextBox Text="{Binding MontantSaisi, UpdateSourceTrigger=PropertyChanged}" Width="90"
+                                                     HorizontalContentAlignment="Right" Margin="0,0,6,0"
+                                                     AutomationProperties.Name="Montant à encaisser" />
+                                            <Button Content="Encaisser" Padding="10,5"
+                                                    Command="{Binding DataContext.EncaisserCommande, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="" Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Dossier" Padding="10,5"
+                                                Command="{Binding DataContext.DossierCommande, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Graphique de l'année" Padding="14,6">
+                <Grid Margin="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.4*" />
+                        <ColumnDefinition Width="24" />
+                        <ColumnDefinition Width="*" MinWidth="400" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="{Binding TitreGraphique}" Style="{StaticResource TitreBloc}" />
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                            <Rectangle Width="12" Height="12" RadiusX="2" RadiusY="2" Fill="#257DE0" />
+                            <TextBlock Text="Collecté" Style="{StaticResource Aide}" Margin="6,0,18,0" />
+                            <Rectangle Width="18" Height="2" Fill="#8A8A8A" />
+                            <TextBlock Text="Attendu" Style="{StaticResource Aide}" Margin="6,0,0,0" />
+                        </StackPanel>
+                        <vues:GraphiqueBarres Donnees="{Binding Graphique}" MaxHeight="460"
+                                              AutomationProperties.Name="{Binding TitreGraphique}" />
+                    </DockPanel>
+                    <ContentControl Grid.Column="2" Focusable="False">
+                        <DataGrid ItemsSource="{Binding Bilan}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Mois" Binding="{Binding Mois, Mode=OneWay}" Width="*" />
+                                <DataGridTextColumn Header="Collecté" Binding="{Binding Collecte, Mode=OneWay}" Width="Auto"
+                                                    ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                                <DataGridTextColumn Header="Attendu" Binding="{Binding Attendu, Mode=OneWay}" Width="Auto"
+                                                    ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                                <DataGridTextColumn Header="Reste" Binding="{Binding Reste, Mode=OneWay}" Width="Auto"
+                                                    ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </ContentControl>
+                </Grid>
+            </TabItem>
+            <TabItem Header="Retards" Padding="14,6">
+                <DockPanel Margin="12">
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding ResumeRetards}" Style="{StaticResource TitreBloc}" />
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="« Rappel WhatsApp » ouvre un message déjà écrit : relisez-le, puis envoyez-le vous-même."
+                               Style="{StaticResource Aide}" Margin="0,0,0,12" />
+                    <DataGrid ItemsSource="{Binding Retards}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Identifiant" Binding="{Binding Code, Mode=OneWay}" Width="Auto" />
+                            <DataGridTextColumn Header="Membre" Binding="{Binding NomComplet, Mode=OneWay}" Width="*" />
+                            <DataGridTextColumn Header="Numéro" Binding="{Binding Telephone, Mode=OneWay}" Width="150" />
+                            <DataGridTextColumn Header="Mois en retard" Binding="{Binding NombreMois, Mode=OneWay}" Width="Auto"
+                                                ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                            <DataGridTextColumn Header="À payer" Binding="{Binding Montant, Mode=OneWay}" Width="Auto"
+                                                ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
+                            <DataGridTemplateColumn Header="" Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Rappel WhatsApp" Padding="10,5"
+                                                Command="{Binding DataContext.RappelCommande, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="" Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Dossier" Padding="10,5"
+                                                Command="{Binding DataContext.DossierRetardCommande, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

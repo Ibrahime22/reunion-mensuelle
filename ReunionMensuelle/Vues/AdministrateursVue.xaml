@@ -1,0 +1,76 @@
+<UserControl x:Class="ReunionMensuelle.Vues.AdministrateursVue"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Titre}" Style="{StaticResource TitrePage}" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Bloc}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0" MaxWidth="460" HorizontalAlignment="Left"
+                                Visibility="{Binding ASelection, Converter={StaticResource Visible}}">
+                        <TextBlock Text="{Binding TitreSelection}" Style="{StaticResource TitreBloc}" Margin="0" />
+                        <TextBlock Text="Rôle" Style="{StaticResource Etiquette}" />
+                        <ComboBox ItemsSource="{Binding Roles}" SelectedItem="{Binding RoleSelection}" DisplayMemberPath="Texte"
+                                  AutomationProperties.Name="Rôle" />
+                        <CheckBox Content="Accès actif" IsChecked="{Binding ActifSelection}" Margin="0,10,0,0" />
+                        <Button Content="Enregistrer les droits" Command="{Binding ModifierCommande}" HorizontalAlignment="Left"
+                                Margin="0,10,0,0" />
+                        <TextBlock Text="Nouveau mot de passe" Style="{StaticResource Etiquette}" />
+                        <PasswordBox x:Name="NouveauMotDePasse" AutomationProperties.Name="Nouveau mot de passe" />
+                        <TextBlock Text="Confirmer le nouveau mot de passe" Style="{StaticResource Etiquette}" />
+                        <PasswordBox x:Name="NouvelleConfirmation" AutomationProperties.Name="Confirmer le nouveau mot de passe" />
+                        <Button Content="Changer son mot de passe" Click="Reinitialiser" HorizontalAlignment="Left" Margin="0,10,0,0" />
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding Liste}" SelectedItem="{Binding Selection}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Nom" Binding="{Binding NomComplet, Mode=OneWay}" Width="*" />
+                            <DataGridTextColumn Header="Identifiant" Binding="{Binding Identifiant, Mode=OneWay}" Width="*" />
+                            <DataGridTextColumn Header="Rôle" Binding="{Binding Role, Mode=OneWay}" Width="110" />
+                            <DataGridTemplateColumn Header="Accès" Width="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Acces}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{StaticResource EncreDouce}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Acces}" Value="Actif">
+                                                            <Setter Property="Foreground" Value="{StaticResource Vert}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Bloc}" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="Ajouter un administrateur" Style="{StaticResource TitreBloc}" Margin="0" />
+                    <TextBlock Text="Nom complet" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding NomComplet, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom complet" />
+                    <TextBlock Text="Identifiant de connexion" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding Identifiant, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Identifiant de connexion" />
+                    <TextBlock Text="Rôle" Style="{StaticResource Etiquette}" />
+                    <ComboBox ItemsSource="{Binding Roles}" SelectedItem="{Binding NouveauRole}" DisplayMemberPath="Texte"
+                              AutomationProperties.Name="Rôle" />
+                    <TextBlock Text="Mot de passe (10 caractères au minimum)" Style="{StaticResource Etiquette}" />
+                    <PasswordBox x:Name="MotDePasse" AutomationProperties.Name="Mot de passe (10 caractères au minimum)" />
+                    <TextBlock Text="Confirmer le mot de passe" Style="{StaticResource Etiquette}" />
+                    <PasswordBox x:Name="Confirmation" AutomationProperties.Name="Confirmer le mot de passe" />
+                    <Button Content="Ajouter" Style="{StaticResource BoutonPrincipal}" Margin="0,18,0,0" Click="Creer" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

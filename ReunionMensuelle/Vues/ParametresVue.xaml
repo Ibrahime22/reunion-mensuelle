@@ -1,0 +1,119 @@
+<UserControl x:Class="ReunionMensuelle.Vues.ParametresVue"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="600" HorizontalAlignment="Left">
+            <TextBlock Text="{Binding Titre}" Style="{StaticResource TitrePage}" />
+            <Border Style="{StaticResource Bloc}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Mon mot de passe" Style="{StaticResource TitreBloc}" Margin="0" />
+                    <TextBlock Text="Mot de passe actuel" Style="{StaticResource Etiquette}" />
+                    <PasswordBox x:Name="Actuel" AutomationProperties.Name="Mot de passe actuel" />
+                    <TextBlock Text="Nouveau mot de passe (10 caractères au minimum)" Style="{StaticResource Etiquette}" />
+                    <PasswordBox x:Name="Nouveau" AutomationProperties.Name="Nouveau mot de passe (10 caractères au minimum)" />
+                    <TextBlock Text="Confirmer le nouveau mot de passe" Style="{StaticResource Etiquette}" />
+                    <PasswordBox x:Name="Confirmation" AutomationProperties.Name="Confirmer le nouveau mot de passe" />
+                    <Button Content="Changer mon mot de passe" Click="ChangerMotDePasse" HorizontalAlignment="Left" Margin="0,14,0,0" />
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Bloc}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Annonces aux membres" Style="{StaticResource TitreBloc}" Margin="0" />
+                    <TextBlock Style="{StaticResource Aide}" Text="Affichées en haut de la page personnelle de chaque membre." />
+                    <ItemsControl ItemsSource="{Binding Annonces}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,4">
+                                    <Button DockPanel.Dock="Right" Content="Retirer" Padding="10,4"
+                                            Command="{Binding DataContext.RetirerAnnonceCommande, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            Visibility="{Binding DataContext.PeutPublier, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Visible}}" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Titre}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Texte}" TextWrapping="Wrap" Foreground="{StaticResource EncreDouce}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Visibility="{Binding PeutPublier, Converter={StaticResource Visible}}">
+                        <TextBlock Text="Titre de l'annonce" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding TitreAnnonce, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Titre de l'annonce" />
+                        <TextBlock Text="Message" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding TexteAnnonce, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70"
+                                 AutomationProperties.Name="Message de l'annonce" />
+                        <TextBlock Text="Afficher jusqu'au (facultatif)" Style="{StaticResource Etiquette}" />
+                        <DatePicker SelectedDate="{Binding FinAnnonce}" Width="150" HorizontalAlignment="Left" AutomationProperties.Name="Afficher jusqu'au" />
+                        <Button Content="Publier l'annonce" Command="{Binding PublierCommande}" Style="{StaticResource BoutonPrincipal}" HorizontalAlignment="Left" Margin="0,14,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Bloc}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Documents du groupe" Style="{StaticResource TitreBloc}" Margin="0" />
+                    <TextBlock Style="{StaticResource Aide}" Text="Statuts, règlement intérieur… Chaque membre les voit sur sa page." />
+                    <ItemsControl ItemsSource="{Binding Documents}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,4">
+                                    <Button DockPanel.Dock="Right" Content="Retirer" Padding="10,4"
+                                            Command="{Binding DataContext.SupprimerDocumentCommande, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}"
+                                            Visibility="{Binding DataContext.PeutPublier, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Visible}}" />
+                                    <TextBlock VerticalAlignment="Center"><Run Text="{Binding Titre, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Date, Mode=OneWay}" Foreground="{StaticResource EncreDouce}" /></TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <WrapPanel Margin="0,8,0,0" Visibility="{Binding PeutPublier, Converter={StaticResource Visible}}">
+                        <TextBox Text="{Binding TitreDocument, UpdateSourceTrigger=PropertyChanged}" Width="260" AutomationProperties.Name="Titre du document" />
+                        <Button Content="Ajouter un PDF…" Command="{Binding AjouterDocumentCommande}" Margin="8,0,0,0" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Bloc}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Le bureau" Style="{StaticResource TitreBloc}" Margin="0" />
+                    <TextBlock Style="{StaticResource Aide}" Text="Les mandats et les élections se gèrent sur le site, page « Annonces et bureau »." />
+                    <ItemsControl ItemsSource="{Binding Bureau}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="0,2"><Run Text="{Binding Poste, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" : " /><Run Text="{Binding Nom, Mode=OneWay}" /><Run Text=", depuis le " Foreground="{StaticResource EncreDouce}" /><Run Text="{Binding Depuis, Mode=OneWay}" Foreground="{StaticResource EncreDouce}" /></TextBlock>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+            <StackPanel Visibility="{Binding PeutEcrire, Converter={StaticResource Visible}}">
+                <Border Style="{StaticResource Bloc}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="Groupe" Style="{StaticResource TitreBloc}" Margin="0" />
+                        <TextBlock Text="Nom du groupe" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding NomGroupe, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom du groupe" />
+                        <TextBlock Text="Devise" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding Devise, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Devise" />
+                        <TextBlock Text="Première utilisation du logiciel (cotisations suivies à partir de ce mois)" Style="{StaticResource Etiquette}" />
+                        <DatePicker SelectedDate="{Binding PremiereUtilisation}"
+                                    AutomationProperties.Name="Première utilisation du logiciel (cotisations suivies à partir de ce mois)" />
+                        <TextBlock Text="Signaler un membre après plus de … absences de suite" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding Seuil, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="Signaler un membre après plus de … absences de suite" />
+                        <Button Content="Enregistrer les paramètres" Command="{Binding EnregistrerCommande}"
+                                Style="{StaticResource BoutonPrincipal}" HorizontalAlignment="Left" Margin="0,18,0,0" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Bloc}">
+                    <StackPanel>
+                        <TextBlock Text="Sauvegarde" Style="{StaticResource TitreBloc}" />
+                        <TextBlock Style="{StaticResource Aide}"
+                                   Text="Une copie est faite chaque jour à côté des données. Téléchargez aussi une copie de temps en temps et gardez-la ailleurs, sur une clé USB par exemple. Ce fichier n'est pas chiffré : gardez-le en lieu sûr." />
+                        <WrapPanel Margin="0,14,0,0">
+                            <Button Content="Télécharger une sauvegarde…" Command="{Binding SauvegarderCommande}" Margin="0,0,8,0" />
+                            <Button Content="Restaurer une sauvegarde…" Command="{Binding RestaurerCommande}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

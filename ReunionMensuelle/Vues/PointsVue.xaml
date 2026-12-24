@@ -1,0 +1,71 @@
+<UserControl x:Class="ReunionMensuelle.Vues.PointsVue"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Titre}" Style="{StaticResource TitrePage}" />
+        <TextBlock DockPanel.Dock="Top" Text="Votre rôle permet de consulter cet écran, pas de le modifier." Style="{StaticResource Aide}"
+                   Margin="0,-8,0,12" Visibility="{Binding LectureSeule, Converter={StaticResource Visible}}" />
+        <Border Style="{StaticResource Bloc}">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <CheckBox DockPanel.Dock="Right" Content="Seulement les décisions à faire" IsChecked="{Binding AFaireSeulement}"
+                              Margin="16,0,0,0" />
+                    <Button DockPanel.Dock="Right" Content="Chercher" Command="{Binding ChercherCommande}" Margin="8,0,0,0" />
+                    <TextBlock Text="Rechercher" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource EncreDouce}" />
+                    <TextBox Text="{Binding Recherche, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Rechercher">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding ChercherCommande}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Compte}" Style="{StaticResource Aide}" Margin="0,10,0,0" />
+                <DataGrid ItemsSource="{Binding Lignes}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Réunion" Binding="{Binding Reunion, Mode=OneWay}" Width="Auto" />
+                        <DataGridTextColumn Header="Sujet" Binding="{Binding Sujet, Mode=OneWay}" Width="1.2*"
+                                            ElementStyle="{StaticResource ALaLigne}" />
+                        <DataGridTextColumn Header="Discussion" Binding="{Binding Discussion, Mode=OneWay}" Width="1.5*"
+                                            ElementStyle="{StaticResource ALaLigne}" />
+                        <DataGridTextColumn Header="Décision" Binding="{Binding Decision, Mode=OneWay}" Width="1.5*"
+                                            ElementStyle="{StaticResource ALaLigne}" />
+                        <DataGridTextColumn Header="Responsable" Binding="{Binding Responsable, Mode=OneWay}" Width="110" />
+                        <DataGridTextColumn Header="Échéance" Binding="{Binding Echeance, Mode=OneWay}" Width="Auto" />
+                        <DataGridTemplateColumn Header="Suivi" Width="80">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Suivi}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{StaticResource EncreDouce}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Suivi}" Value="Fait">
+                                                        <Setter Property="Foreground" Value="{StaticResource Vert}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Suivi}" Value="En retard">
+                                                        <Setter Property="Foreground" Value="{StaticResource Rouge}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Suivi}" Value="À faire">
+                                                        <Setter Property="Foreground" Value="{StaticResource Orange}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="" Width="Auto">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Content="Marquer fait" Padding="10,5"
+                                            Command="{Binding DataContext.FaitCommande, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                            CommandParameter="{Binding}" Visibility="{Binding AFaire, Converter={StaticResource Visible}}" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</UserControl>

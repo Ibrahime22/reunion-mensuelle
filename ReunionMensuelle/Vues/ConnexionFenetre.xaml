@@ -1,0 +1,52 @@
+<Window x:Class="ReunionMensuelle.Vues.ConnexionFenetre"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Connexion" Width="420" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Surface}"
+        FontFamily="Segoe UI" FontSize="14">
+    <StackPanel Margin="36,32">
+        <TextBlock Text="Réunion mensuelle" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"
+                   Foreground="{StaticResource Encre}" />
+        <TextBlock Text="{Binding Consigne}" Style="{StaticResource Aide}" Margin="0,6,0,10" />
+
+        <StackPanel Visibility="{Binding NonPret, Converter={StaticResource Visible}}">
+            <TextBlock Text="Adresse du serveur" Style="{StaticResource Etiquette}" />
+            <TextBox Text="{Binding Adresse, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Adresse du serveur" />
+            <TextBlock Style="{StaticResource Aide}" Margin="0,6,0,0"
+                       Text="Exemple : https://reunion.exemple.com. Laissez vide pour un essai sur cet ordinateur seulement." />
+            <Button Content="Continuer" Command="{Binding JoindreCommande}" IsDefault="{Binding NonPret, Mode=OneWay}" Style="{StaticResource BoutonPrincipal}" Margin="0,16,0,0" />
+        </StackPanel>
+
+        <StackPanel Visibility="{Binding Pret, Converter={StaticResource Visible}}">
+            <StackPanel Visibility="{Binding CodeDemande, Converter={StaticResource Visible}}">
+                <TextBlock Text="Code d'installation du serveur" Style="{StaticResource Etiquette}" />
+                <TextBox Text="{Binding CodeInstallation, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Code d'installation" />
+            </StackPanel>
+            <StackPanel Visibility="{Binding PremierLancement, Converter={StaticResource Visible}}">
+                <TextBlock Text="Nom complet" Style="{StaticResource Etiquette}" />
+                <TextBox Text="{Binding NomComplet, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom complet" />
+            </StackPanel>
+            <TextBlock Text="Identifiant" Style="{StaticResource Etiquette}" />
+            <TextBox x:Name="ChampIdentifiant" Text="{Binding Identifiant, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Identifiant" />
+            <TextBlock Text="Mot de passe" Style="{StaticResource Etiquette}" />
+            <PasswordBox x:Name="ChampMotDePasse" AutomationProperties.Name="Mot de passe" />
+            <StackPanel Visibility="{Binding VerificationDemandee, Converter={StaticResource Visible}}">
+                <TextBlock Text="Code de l'application d'authentification" Style="{StaticResource Etiquette}" />
+                <TextBox Text="{Binding CodeVerification, UpdateSourceTrigger=PropertyChanged}" MaxLength="8"
+                         AutomationProperties.Name="Code de l'application d'authentification" />
+            </StackPanel>
+            <StackPanel Visibility="{Binding PremierLancement, Converter={StaticResource Visible}}">
+                <TextBlock Text="Confirmer le mot de passe (10 caractères au minimum)" Style="{StaticResource Etiquette}" />
+                <PasswordBox x:Name="ChampConfirmation" AutomationProperties.Name="Confirmer le mot de passe" />
+            </StackPanel>
+            <Button Content="{Binding TexteBouton}" Style="{StaticResource BoutonPrincipal}" IsDefault="{Binding Pret, Mode=OneWay}"
+                    Margin="0,18,0,0" Click="Valider" />
+            <DockPanel Margin="0,14,0,0">
+                <Button DockPanel.Dock="Right" Content="Changer" Padding="10,5" Click="ChangerEmplacement" />
+                <TextBlock Text="{Binding Emplacement}" Style="{StaticResource Aide}" VerticalAlignment="Center" />
+            </DockPanel>
+        </StackPanel>
+
+        <TextBlock Text="{Binding Message}" Foreground="{StaticResource Rouge}" TextWrapping="Wrap" Margin="0,12,0,0" />
+    </StackPanel>
+</Window>
