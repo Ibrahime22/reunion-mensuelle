@@ -1,6 +1,16 @@
 # Réunion mensuelle : logiciel de gestion d'une association
 
+[![Tests](https://github.com/Ibrahime22/reunion-mensuelle/actions/workflows/tests.yml/badge.svg)](https://github.com/Ibrahime22/reunion-mensuelle/actions/workflows/tests.yml)
+[![Version](https://img.shields.io/github/v/release/Ibrahime22/reunion-mensuelle?label=version)](https://github.com/Ibrahime22/reunion-mensuelle/releases/latest)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+
+**Français** · [English](README.en.md)
+
 Logiciel complet pour gérer une association qui se réunit chaque mois : membres, réunions, cotisations, caisse, solidarité et information des membres. Il a été conçu pour un groupe guinéen (réunion le premier dimanche du mois, devise GNF, membres au pays et dans la diaspora) et fonctionne sur iPad, Mac, PC Windows et téléphone.
+
+![Émargement par code QR et vote sur téléphone](docs/captures/demo.gif)
+
+*Émargement par code QR, puis vote en direct depuis le téléphone des membres.*
 
 ![Accueil](docs/captures/accueil.jpg)
 
@@ -94,10 +104,22 @@ Puis ouvrir http://localhost:5080 et créer le compte du président avec le code
 Tests :
 
 ```bash
-dotnet test
+dotnet test ReunionMensuelle.Tests
 ```
 
+Ils tournent aussi automatiquement sur GitHub à chaque envoi de code (Linux pour les règles et le serveur, Windows pour le logiciel WPF).
+
+La dernière version prête à installer se télécharge dans [Releases](https://github.com/Ibrahime22/reunion-mensuelle/releases).
+
 Installation sur un serveur (Docker, HTTPS, sauvegardes, alertes, mises à jour) : voir [docs/INSTALLATION.md](docs/INSTALLATION.md).
+
+## Organisation du projet
+
+Le projet suit Scrum : backlog, sprints et tâches sont dans l'onglet [Issues](https://github.com/Ibrahime22/reunion-mensuelle/issues) et les [jalons](https://github.com/Ibrahime22/reunion-mensuelle/milestones). Voir aussi [docs/SCRUM.md](docs/SCRUM.md).
+
+## Licence
+
+[MIT](LICENSE)
 
 ## Auteur
 

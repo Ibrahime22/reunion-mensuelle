@@ -1,0 +1,32 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: Règles et serveur (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Tests unitaires
+        run: dotnet test ReunionMensuelle.Tests --logger "console;verbosity=normal"
+      - name: Compilation du serveur web
+        run: dotnet build ReunionMensuelle.Serveur -c Release
+
+  windows:
+    name: Application Windows (WPF)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Compilation de l'application WPF
+        run: dotnet build ReunionMensuelle -c Release
