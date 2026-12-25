@@ -39,7 +39,7 @@ export async function echanger(chemin, options) {
   throw new Erreur(`Le serveur a répondu par une erreur (${reponse.status}). Réessayez plus tard.`);
 }
 
-const ENTETES = { 'Content-Type': 'application/json', 'X-Reunion-Version': '7', 'X-Reunion-Web': '1' };
+const ENTETES = { 'Content-Type': 'application/json', 'X-Reunion-Version': '8', 'X-Reunion-Web': '1' };
 
 // ---------- Sans Internet ----------
 // Les lectures réussies sont gardées sur l'appareil et resservies sans réseau. Quelques saisies
@@ -310,7 +310,7 @@ export function choixAnnee(annee, min, max, changer) {
 
 // ---------- Fenêtres ----------
 
-function fenetre(titre, contenu, boutons, large) {
+export function fenetre(titre, contenu, boutons, large) {
   return new Promise(resoudre => {
     const d = h('dialog' + (large ? '.large' : ''), { 'aria-label': titre }, h('h2', titre), contenu, h('div.boutons', boutons(v => { d.close(); resoudre(v); })));
     d.addEventListener('cancel', () => resoudre(false));
@@ -454,6 +454,47 @@ export async function sms(membres, texte) {
     h('a.bouton.principal', { href: lien, onclick: () => setTimeout(() => fermer(true), 300) }, 'Ouvrir Messages')
   ]);
 }
+
+// ---------- Photos de profil ----------
+
+/**
+ * Réduit une photo choisie sur l'appareil (480 pixels au plus, JPEG) et la renvoie en base64, prête à envoyer.
+ * Les photos de téléphone font plusieurs Mo : réduites, elles se chargent vite même avec une connexion faible.
+ */
+export async function reduirePhoto(fichier, cote = 480) {
+  if (!fichier) throw new Erreur('Choisissez une photo.');
+  if (!/^image\//.test(fichier.type)) throw new Erreur('Ce fichier n\'est pas une photo.');
+  let image;
+  try { image = await createImageBitmap(fichier, { imageOrientation: 'from-image' }); } catch { throw new Erreur('Cette photo ne peut pas être lue. Essayez une photo JPEG ou PNG.'); }
+  const echelle = Math.min(1, cote / Math.max(image.width, image.height));
+  const toile = document.createElement('canvas');
+  toile.width = Math.round(image.width * echelle); toile.height = Math.round(image.height * echelle);
+  const ctx = toile.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, toile.width, toile.height);
+  ctx.drawImage(image, 0, 0, toile.width, toile.height);
+  const blob = await new Promise(ok => toile.toBlob(ok, 'image/jpeg', 0.85));
+  const octets = new Uint8Array(await blob.arrayBuffer());
+  let binaire = '';
+  for (let i = 0; i < octets.length; i += 0x8000) binaire += String.fromCharCode(...octets.subarray(i, i + 0x8000));
+  return btoa(binaire);
+}
+
+/** Choisir une photo (galerie ou appareil photo) ; renvoie le fichier ou null. */
+export const choisirPhoto = () => new Promise(ok => {
+  const entree = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  entree.addEventListener('change', () => { ok(entree.files[0] ?? null); entree.remove(); });
+  document.body.append(entree);
+  entree.click();
+});
+
+/** Photo d'un membre, ou ses initiales s'il n'en a pas. adresse : chemin de l'image (vide = initiales). */
+export function vignette(nomComplet, adresse, taille = '') {
+  const initiales = nomComplet.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+  return adresse
+    ? h('img.vignette' + (taille ? '.' + taille : ''), { src: adresse, alt: '', loading: 'lazy', decoding: 'async' })
+    : h('span.vignette' + (taille ? '.' + taille : ''), { 'aria-hidden': 'true' }, initiales);
+}
+export const photoMembre = (m, taille) => vignette(m.nomComplet, m.aPhoto ? `photos/membre/${m.id}` : '', taille);
 
 /** Pied de page commun : logo, nom du groupe et année. */
 export const piedDePage = nom => h('footer.pied', h('img', { src: 'img/logo.svg', alt: '' }),

@@ -1,10 +1,10 @@
 // Service worker : le site s'ouvre sans Internet, et les notifications arrivent même application fermée.
 // Les fichiers du site sont toujours demandés d'abord au serveur (dernière version), puis pris dans la copie
 // gardée sur l'appareil si le réseau ne répond pas.
-const SITE = 'site-v7';
+const SITE = 'site-v9';
 const FICHIERS = [
-  './', 'index.html', 'membre.html', 'style.css', 'manifest.webmanifest',
-  'js/app.js', 'js/noyau.js', 'js/general.js', 'js/membres.js', 'js/reunions.js', 'js/argent.js', 'js/graphique.js', 'js/membre.js', 'js/messages.js', 'js/collectes.js', 'js/bureau.js',
+  './', 'index.html', 'membre.html', 'style.css', 'manifest.webmanifest', 'manifest-membre.webmanifest',
+  'js/app.js', 'js/noyau.js', 'js/general.js', 'js/membres.js', 'js/reunions.js', 'js/argent.js', 'js/graphique.js', 'js/membre.js', 'js/messages.js', 'js/collectes.js', 'js/bureau.js', 'js/demandes.js',
   'js/vendeur/qrcode.js', 'js/langue.js', 'js/anglais.js', 'img/logo.svg', 'img/logo-clair.svg', 'img/tissu.svg', 'img/icone-192.png',
   'police/atkinson.woff2', 'police/atkinson-ext.woff2'
 ];
@@ -43,11 +43,18 @@ self.addEventListener('push', e => {
   let m = { titre: 'Thierno Samba', texte: '' };
   try { m = { ...m, ...e.data.json() }; } catch { /* message vide */ }
   e.waitUntil(self.registration.showNotification(m.titre, {
-    body: m.texte, icon: 'img/icone-192.png', badge: 'img/icone-192.png', tag: m.texte.startsWith('Réunion') ? 'rappel' : undefined
+    body: m.texte, icon: 'img/icone-192.png', badge: 'img/icone-192.png', tag: /^(Réunion|Meeting)/.test(m.texte) ? 'rappel' : undefined,
+    // Notifications des membres : un clic ouvre leur espace (et non l'administration).
+    data: { url: m.url || './' }
   }));
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(fenetres => fenetres[0] ? fenetres[0].focus() : self.clients.openWindow('./')));
+  const url = new URL(e.notification.data?.url || './', self.registration.scope).href;
+  const espaceMembre = url.includes('membre.html');
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(fenetres => {
+    const ouverte = fenetres.find(f => f.url.includes('membre.html') === espaceMembre);
+    return ouverte ? ouverte.focus() : self.clients.openWindow(url);
+  }));
 });

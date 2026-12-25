@@ -43,6 +43,8 @@ public interface IDialogue
     void OuvrirLien(string lien);
     void Copier(string texte);
     void OuvrirDossier(DossierVM dossier);
+    /// <summary>Choisit une photo sur l'ordinateur et la renvoie réduite (JPEG, 480 pixels au plus), ou null.</summary>
+    byte[]? ChoisirPhoto();
 }
 
 /// <summary>Base des écrans : accès aux services et affichage des erreurs.</summary>
@@ -154,6 +156,14 @@ public static class Rappels
     public static string Absence(Parametres p, LigneAssiduite a, string langue = "fr") => langue == "en"
         ? $"Hello {a.NomComplet},\n\nWe have not seen you at the last meetings. We hope all is well and would be happy to see you again.\n\n{p.NomGroupe}"
         : $"Bonjour {a.NomComplet},\n\nNous ne vous avons pas vu aux dernières réunions. Nous espérons que tout va bien et serions heureux de vous revoir.\n\n{p.NomGroupe}";
+
+    public static string InscriptionEnLigne(Parametres p, string nom, string lien, string langue = "fr") => langue == "en"
+        ? $"Hello{(nom == "" ? "" : " " + nom)},\n\nYou are invited to join {p.NomGroupe}. Fill in your details (including your father's name and, if you wish, your photo) and choose your password:\n{lien}\n\nYou will get your member ID straight away. The link works once, for 30 days."
+        : $"Bonjour{(nom == "" ? "" : " " + nom)},\n\nVous êtes invité(e) à vous inscrire à {p.NomGroupe}. Remplissez votre fiche (avec le nom de votre père et, si vous voulez, votre photo) et choisissez votre mot de passe :\n{lien}\n\nVotre identifiant vous sera donné tout de suite. Le lien sert une seule fois, pendant 30 jours.";
+
+    public static string MotDePasse(Parametres p, Membre m, string motDePasse, string lien) => m.Langue == "en"
+        ? $"Hello {m.NomComplet},\n\nHere is your new temporary password for your {p.NomGroupe} space:\n\nID: {m.Code}\nPassword: {motDePasse}\n\nSign in here, then choose your own password:\n{lien}"
+        : $"Bonjour {m.NomComplet},\n\nVoici votre nouveau mot de passe provisoire pour votre espace {p.NomGroupe} :\n\nIdentifiant : {m.Code}\nMot de passe : {motDePasse}\n\nConnectez-vous ici, puis choisissez votre propre mot de passe :\n{lien}";
 
     public static string LienWhatsApp(string telephone, string pays, string message)
     {

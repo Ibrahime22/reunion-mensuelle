@@ -38,6 +38,11 @@ public sealed class Membre
     public bool SansWhatsapp { get; set; }
     /// <summary>Langue des messages envoyés au membre : « fr » ou « en ».</summary>
     public string Langue { get; set; } = "fr";
+    /// <summary>Nom du père : distingue les homonymes. Exigé pour une inscription faite par le membre lui-même.</summary>
+    public string NomPere { get; set; } = "";
+    /// <summary>Le membre a créé son mot de passe : il peut se connecter à son espace avec son identifiant.</summary>
+    public bool ACompte { get; set; }
+    public bool APhoto { get; set; }
 
     public bool EstActif => DateDepart is null;
     public string NomComplet => $"{Prenom} {Nom}".Trim();
@@ -198,8 +203,9 @@ public sealed record Administrateur(long Id, string Identifiant, string NomCompl
 public sealed record EntreeJournal(DateTime Quand, string Auteur, string Action, string Detail);
 
 /// <summary>AmendeAbsence : donnée automatiquement à chaque absence non excusée (0 = pas d'amende). AmendeRetard : montant proposé pour un retard.</summary>
+/// <summary>NumeroPaiement : numéro Orange Money ou Mobile Money du trésorier, montré aux membres pour payer.</summary>
 public sealed record Parametres(
-    string NomGroupe, string Devise, int SeuilAbsences, DateOnly PremiereUtilisation, decimal AmendeAbsence = 0, decimal AmendeRetard = 0)
+    string NomGroupe, string Devise, int SeuilAbsences, DateOnly PremiereUtilisation, decimal AmendeAbsence = 0, decimal AmendeRetard = 0, string NumeroPaiement = "")
 {
     /// <summary>PremiereUtilisation : premier mois suivi en détail. Avant, seuls des totaux par année sont saisis.</summary>
     public static readonly Parametres ParDefaut = new("Thierno Samba", "GNF", 3, Calendrier.DebutMois(DateOnly.FromDateTime(DateTime.UtcNow)));
@@ -247,3 +253,52 @@ public static class Postes
 
 /// <summary>État du serveur, vu par le président dans Paramètres.</summary>
 public sealed record EtatServeur(DateTime Demarrage, string Version, DateTime? DerniereCopie, bool? DerniereCopieReussie, string Message, bool AlerteCourriel);
+
+// ---------- Version 6.1 : inscription par lien, comptes des membres, photo ----------
+
+/// <summary>Formulaire rempli par la personne elle-même, depuis le lien d'invitation reçu par téléphone.</summary>
+public sealed record DemandeInscription(
+    string Prenom, string Nom, string NomPere, string Telephone, string Courriel, string Quartier, string Commune, string Pays,
+    string Langue, bool SansWhatsapp, string MotDePasse, byte[]? Photo = null);
+
+public enum StatutInscription { EnAttente = 0, Acceptee = 1, Refusee = 2 }
+
+/// <summary>Inscription faite par la personne elle-même. Code : identifiant déjà attribué, gardé si l'inscription est acceptée.</summary>
+public sealed record Inscription(long Id, string Code, string Prenom, string Nom, string NomPere, string Telephone, string Courriel,
+    string Quartier, string Commune, string Pays, string Langue, bool SansWhatsapp, bool APhoto, DateTime Quand, StatutInscription Statut, string Motif)
+{
+    public string NomComplet => $"{Prenom} {Nom}".Trim();
+}
+
+/// <summary>Invitation envoyée par téléphone. Le lien n'est montré qu'une fois, à sa création.</summary>
+public sealed record Invitation(string Lien, string Nom, string Telephone, DateOnly Expire);
+
+// ---------- Version 6.2 : demandes faites par les membres depuis leur espace ----------
+
+public enum StatutDemande { EnAttente = 0, Acceptee = 1, Refusee = 2 }
+
+/// <summary>Paiement Orange Money ou Mobile Money déclaré par le membre ; le trésorier le confirme ou le refuse.</summary>
+public sealed record PaiementDeclare(long Id, long MembreId, string Code, string NomComplet, DateOnly PremierMois, DateOnly DernierMois,
+    decimal Montant, string Operateur, string Reference, DateOnly Date, DateTime Quand, StatutDemande Statut, string Motif)
+{
+    public int NombreMois => (DernierMois.Year - PremierMois.Year) * 12 + DernierMois.Month - PremierMois.Month + 1;
+}
+
+/// <summary>Absence annoncée avant une réunion ; acceptée, elle devient une absence excusée.</summary>
+public sealed record AbsenceAnnoncee(long Id, long MembreId, string Code, string NomComplet, long ReunionId, DateOnly DateReunion,
+    string Motif, DateTime Quand, StatutDemande Statut, string Reponse);
+
+public sealed record Coordonnees(string Telephone, string Courriel, string Quartier, string Commune, string Pays, string Langue, bool SansWhatsapp);
+
+/// <summary>Correction de ses coordonnées demandée par le membre ; le secrétaire l'applique ou la refuse.</summary>
+public sealed record CorrectionDemandee(long Id, long MembreId, string Code, string NomComplet, Coordonnees Nouvelles, DateTime Quand,
+    StatutDemande Statut, string Motif);
+
+/// <summary>Téléphone ou ordinateur où le membre est connecté.</summary>
+public sealed record AppareilConnecte(long Id, string Appareil, DateTime Depuis, DateTime DerniereVisite, bool CeluiCi);
+
+public sealed record DecisionMembre(string Point, string Decision, string Responsable, DateOnly? Echeance, bool Fait);
+
+public sealed record ReunionPassee(long Id, DateOnly Date, string Lieu, List<DecisionMembre> Decisions);
+
+public sealed record ReunionAVenir(long Id, DateOnly Date, string Lieu, AbsenceAnnoncee? MonAbsence);

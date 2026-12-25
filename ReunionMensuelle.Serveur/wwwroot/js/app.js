@@ -5,10 +5,11 @@ import { membres, inscription, dossier } from './membres.js';
 import { reunions, points, assiduite, chercherPoints } from './reunions.js';
 import { cotisations, caisse } from './argent.js';
 import { bureau } from './bureau.js';
+import { demandes } from './demandes.js';
 const { h, api, bouton, champ, session, Role } = N;
 
 const MENU = [
-  ['accueil', 'Accueil', accueil], ['membres', 'Membres', (p, id) => id ? dossier(p, id) : membres(p)], ['reunions', 'Réunions', reunions],
+  ['accueil', 'Accueil', accueil], ['membres', 'Membres', (p, id) => id ? dossier(p, id) : membres(p)], ['demandes', 'Demandes des membres', demandes], ['reunions', 'Réunions', reunions],
   ['points', 'Points et décisions', points], ['cotisations', 'Cotisations', cotisations], ['caisse', 'Caisse', caisse], ['assiduite', 'Assiduité', assiduite],
   ['bureau', 'Annonces et bureau', bureau],
   ['journal', 'Journal', journal], ['administrateurs', 'Administrateurs', administrateurs], ['parametres', 'Paramètres', parametres]

@@ -3,14 +3,18 @@ import * as N from './noyau.js';
 import qrcode from './vendeur/qrcode.js';
 import { graphique, LEGENDE_COTISATIONS } from './graphique.js';
 import { barresCotisations, allerAuMois } from './argent.js';
+import { compterDemandes } from './demandes.js';
 const { h, api, bouton, champ, tableau, etat, argent, annoncer, confirmer, session, Role } = N;
 
 export async function accueil(page) {
   const jour = N.aujourdhui(), a = N.annee(jour), m = N.moisDe(jour);
-  const [prochaine, membres, totaux, solde, assiduite, decisions] = await Promise.all([
-    api.Reunion.LireProchaine(), api.Membre.Lister(false), api.Cotisation.ListerTotaux(a), api.Caisse.LireSolde(), api.Reunion.ListerAssiduite(), api.Reunion.ChercherPoints('', true)]);
+  const [prochaine, membres, totaux, solde, assiduite, decisions, demandes] = await Promise.all([
+    api.Reunion.LireProchaine(), api.Membre.Lister(false), api.Cotisation.ListerTotaux(a), api.Caisse.LireSolde(), api.Reunion.ListerAssiduite(), api.Reunion.ChercherPoints('', true), compterDemandes()]);
   const dans = N.jours(jour, prochaine.date), ceMois = totaux[m - 1];
+  const aTraiter = [[demandes.paiements, 'paiement à confirmer', 'paiements à confirmer'], [demandes.absences, 'absence annoncée', 'absences annoncées'], [demandes.corrections, 'correction de coordonnées', 'corrections de coordonnées']]
+    .filter(([n]) => n).map(([n, un, plusieurs]) => `${n} ${n > 1 ? plusieurs : un}`);
   const alertes = [
+    ...(aTraiter.length ? [h('li', h('a', { href: '#/demandes' }, 'Demandes des membres'), ` : ${aTraiter.join(', ')}`)] : []),
     ...assiduite.filter(x => x.niveau === 2).map(x => h('li', h('a', { href: `#/membres/${x.membreId}` }, x.nomComplet), ` : ${x.absencesConsecutives} absences de suite`)),
     ...decisions.filter(d => d.point.echeance && d.point.echeance < jour).map(d => h('li', h('a', { href: '#/points' }, d.point.titre), ` : décision prévue le ${N.dateLongue(d.point.echeance)}`))];
 
@@ -257,6 +261,8 @@ export async function parametres(page) {
     { aide: 'Donnée automatiquement à la fin de chaque réunion. Écrivez 0 s\'il n\'y en a pas.' });
   const amendeRetard = champ(`Amende pour un retard de cotisation (${p.devise})`, { value: N.nombre(p.amendeRetard ?? 0), inputmode: 'numeric' },
     { aide: 'Proposée par le bouton « Amende » de la liste des retards. 0 : pas d\'amende.' });
+  const numeroPaiement = champ('Numéro Orange Money ou Mobile Money du trésorier', { value: p.numeroPaiement ?? '', type: 'tel', maxlength: 120, placeholder: '+224 6xx xx xx xx' },
+    { aide: 'Montré aux membres dans leur espace pour payer leurs cotisations. Laissez vide pour ne pas l\'afficher.' });
   const premiere = champ('Première utilisation du logiciel', { type: 'date', value: p.premiereUtilisation, min: '2017-01-01', max: N.aujourdhui() },
     { aide: 'Les cotisations sont suivies à partir de ce mois. Il ne change plus une fois de l\'argent enregistré.' });
   const fichier = h('input', { type: 'file', accept: '.db,.chiffre', hidden: true });
@@ -270,10 +276,10 @@ export async function parametres(page) {
   }));
   page.append(
     h('section.bloc', h('h2', 'État du serveur'), etatServeur()),
-    h('section.bloc', h('h2', 'Groupe'), h('div.formulaire', nom.el, devise.el, seuil.el, premiere.el, amendeAbsence.el, amendeRetard.el), h('div.boutons', bouton('Enregistrer les paramètres', async () => {
+    h('section.bloc', h('h2', 'Groupe'), h('div.formulaire', nom.el, devise.el, seuil.el, premiere.el, amendeAbsence.el, amendeRetard.el, numeroPaiement.el), h('div.boutons', bouton('Enregistrer les paramètres', async () => {
       if (!premiere.valeur) throw new N.Erreur('Choisissez la date de première utilisation.');
       await api.Admin.EnregistrerParametres({ nomGroupe: nom.valeur, devise: devise.valeur, seuilAbsences: Number(seuil.valeur), premiereUtilisation: premiere.valeur,
-        amendeAbsence: N.lireMontant(amendeAbsence.valeur || '0'), amendeRetard: N.lireMontant(amendeRetard.valeur || '0') });
+        amendeAbsence: N.lireMontant(amendeAbsence.valeur || '0'), amendeRetard: N.lireMontant(amendeRetard.valeur || '0'), numeroPaiement: numeroPaiement.valeur.trim() });
       annoncer('Les paramètres sont enregistrés.');
       await N.relireParametres();
       N.rafraichir();

@@ -6,7 +6,7 @@ namespace ReunionMensuelle.Core;
 /// Une cotisation est due du mois d'inscription au mois de départ, tous deux inclus, et jamais avant
 /// le début du suivi choisi dans les paramètres. Chaque paiement est un versement distinct.
 /// </summary>
-internal sealed class CotisationService(Contexte c) : ICotisationService
+internal sealed partial class CotisationService(Contexte c) : ICotisationService
 {
     private sealed record Donnees(
         List<Membre> Membres, Dictionary<(long, int), decimal> Tarifs, ILookup<(long, int), Versement> Versements, int Debut)
@@ -122,7 +122,8 @@ internal sealed class CotisationService(Contexte c) : ICotisationService
         return Ecrire(lignes[0], lignes.Select(l => (Calendrier.Periode(l.Annee, l.Mois), l.Reste)).ToList(), date, mode, reference);
     }
 
-    private List<Versement> Ecrire(LigneCotisation membre, List<(int Periode, decimal Montant)> montants, DateOnly date, string mode, string reference = "")
+    private List<Versement> Ecrire(LigneCotisation membre, List<(int Periode, decimal Montant)> montants, DateOnly date, string mode, string reference = "",
+        IEnumerable<Requete>? autres = null)
     {
         var premier = c.Bd.Nombre("SELECT COALESCE(MAX(id), 0) + 1 FROM versement");
         var mois = montants.Select(m => Calendrier.DepuisPeriode(m.Periode)).Select(m => Calendrier.MoisAnneeMinuscule(m.Annee, m.Mois)).ToList();
@@ -134,7 +135,7 @@ internal sealed class CotisationService(Contexte c) : ICotisationService
                 VALUES ($id, $m, $p, $montant, $date, $mode, $auteur, $ref)
                 """, ("$ref", reference),
                 ("$id", premier + i), ("$m", membre.MembreId), ("$p", m.Periode), ("$montant", Montant.EnCents(m.Montant)),
-                ("$date", Iso(date)), ("$mode", mode.Trim()), ("$auteur", c.Moi.NomComplet))));
+                ("$date", Iso(date)), ("$mode", mode.Trim()), ("$auteur", c.Moi.NomComplet))).Concat(autres ?? []));
         return LireVersements("WHERE id >= $id ORDER BY id", ("$id", premier));
     }
 

@@ -98,6 +98,9 @@
                         <TextBlock Text="Signaler un membre après plus de … absences de suite" Style="{StaticResource Etiquette}" />
                         <TextBox Text="{Binding Seuil, UpdateSourceTrigger=PropertyChanged}"
                                  AutomationProperties.Name="Signaler un membre après plus de … absences de suite" />
+                        <TextBlock Text="Numéro Orange Money ou Mobile Money du trésorier (montré aux membres pour payer)" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding NumeroPaiement, UpdateSourceTrigger=PropertyChanged}" MaxLength="120"
+                                 AutomationProperties.Name="Numéro Orange Money ou Mobile Money du trésorier" />
                         <Button Content="Enregistrer les paramètres" Command="{Binding EnregistrerCommande}"
                                 Style="{StaticResource BoutonPrincipal}" HorizontalAlignment="Left" Margin="0,18,0,0" />
                     </StackPanel>

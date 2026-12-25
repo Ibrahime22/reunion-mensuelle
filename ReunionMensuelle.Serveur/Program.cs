@@ -145,6 +145,8 @@ app.MapGet("/documents/collecte/{id:long}", (long id, string? langue, HttpContex
 
 app.MapGet("/documents/rapport-tresorier", (string? langue, HttpContext http) =>
     Document(http, "application/pdf", s => DocumentsReunion.RapportTresorier(s, langue ?? "fr")));
+app.MapGet("/documents/releve/{id:long}", (long id, int annee, string? langue, HttpContext http) =>
+    Document(http, "application/pdf", s => DocumentsReunion.ReleveCotisations(s, id, annee, langue ?? "fr")));
 
 // Page personnelle d'un membre : le code secret est dans le corps de la requête, donc jamais dans les journaux du serveur.
 app.MapPost("/api/espace-membre", (LienMembre lien) =>
@@ -159,7 +161,174 @@ app.MapPost("/api/vote", (VoteDemande v) => ActionMembre(() => EspaceMembre.Vote
 // Émargement : le membre scanne le code QR affiché dans la salle avec son téléphone.
 app.MapPost("/api/emargement", (EmargementDemande e) => ActionMembre(() => EspaceMembre.Emarger(bd, e.Code, e.Jeton, maintenant))).RequireRateLimiting("membres");
 
-IResult ActionMembre(Func<string> action)
+// ---------- Comptes des membres et inscription par lien (version 6.1) ----------
+
+// Connexion d'un membre avec son identifiant (D00042) et son mot de passe. Le jeton renvoyé est gardé sur son téléphone.
+app.MapPost("/api/membre/connexion", (ConnexionMembre d, HttpContext http) =>
+{
+    try
+    {
+        // Le calcul du mot de passe est volontairement lent : il se fait hors du verrou.
+        return Results.Json(new { jeton = ComptesMembres.Connecter(bd, d.Identifiant, d.MotDePasse, maintenant, Appareil(http.Request.Headers.UserAgent.ToString())) }, jsonWeb);
+    }
+    catch (ErreurMetier e)
+    {
+        return Results.Json(new ErreurDistante(e.Message), jsonWeb, statusCode: StatusCodes.Status422UnprocessableEntity);
+    }
+}).RequireRateLimiting("connexion");
+
+app.MapPost("/api/membre/deconnexion", (LienMembre d) =>
+{
+    ComptesMembres.Deconnecter(bd, d.Code);
+    return Results.Ok();
+});
+
+app.MapPost("/api/membre/mot-de-passe", (MotDePasseMembre d) =>
+    ActionMembre(() => ComptesMembres.ChangerMotDePasse(bd, d.Code, d.Actuel, d.Nouveau, maintenant))).RequireRateLimiting("connexion");
+
+app.MapPost("/api/membre/photo", (PhotoMembre d) =>
+    ActionMembre(() => ComptesMembres.ChangerPhoto(bd, d.Code, d.Image, maintenant))).RequireRateLimiting("membres");
+
+// Lien d'inscription reçu par WhatsApp ou SMS : nom du groupe et personne invitée.
+app.MapPost("/api/invitation", (LienMembre d) =>
+{
+    lock (bd.Verrou)
+        return ComptesMembres.LireInvitation(bd, d.Code, maintenant) is { } i
+            ? Results.Json(new { nomGroupe = i.NomGroupe, nom = i.Nom, telephone = i.Telephone }, jsonWeb) : Results.NotFound();
+}).RequireRateLimiting("connexion");
+
+// La personne remplit elle-même sa fiche ; le bureau est prévenu pour valider l'inscription.
+app.MapPost("/api/inscription", (InscriptionDemande d) =>
+{
+    try
+    {
+        string code;
+        lock (bd.Verrou)
+        {
+            code = ComptesMembres.Inscrire(bd, d.Jeton, d.Demande, maintenant);
+            Diffuser(0);
+        }
+        return Results.Json(new { code }, jsonWeb);
+    }
+    catch (ErreurMetier e)
+    {
+        return Results.Json(new ErreurDistante(e.Message), jsonWeb, statusCode: StatusCodes.Status422UnprocessableEntity);
+    }
+}).RequireRateLimiting("connexion");
+
+// ---------- Espace du membre : demandes, documents, appareils, notifications (version 6.2) ----------
+
+app.MapPost("/api/espace-membre/paiement/calcul", (CalculPaiement d) =>
+{
+    try
+    {
+        lock (bd.Verrou)
+        {
+            var (premier, dernier, montant) = DemandesMembres.Calculer(bd, d.Code, d.NombreMois, maintenant);
+            return Results.Json(new { premier, dernier, montant }, jsonWeb);
+        }
+    }
+    catch (ErreurMetier e) { return Results.Json(new ErreurDistante(e.Message), jsonWeb, statusCode: StatusCodes.Status422UnprocessableEntity); }
+}).RequireRateLimiting("membres");
+app.MapPost("/api/espace-membre/paiement", (DeclarationPaiement d) =>
+    ActionMembre(() => DemandesMembres.DeclarerPaiement(bd, d.Code, d.NombreMois, d.Operateur, d.Reference, d.Date, maintenant), pousser: true)).RequireRateLimiting("membres");
+app.MapPost("/api/espace-membre/paiement/annuler", (DocumentDemande d) =>
+    ActionMembre(() => { DemandesMembres.AnnulerPaiement(bd, d.Code, d.Id, maintenant); return "Votre déclaration est retirée."; })).RequireRateLimiting("membres");
+app.MapPost("/api/espace-membre/absence", (AnnonceAbsence d) =>
+    ActionMembre(() => DemandesMembres.AnnoncerAbsence(bd, d.Code, d.ReunionId, d.Motif, maintenant), pousser: true)).RequireRateLimiting("membres");
+app.MapPost("/api/espace-membre/absence/annuler", (AnnonceAbsence d) =>
+    ActionMembre(() => { DemandesMembres.AnnulerAbsence(bd, d.Code, d.ReunionId, maintenant); return "Votre annonce d'absence est retirée."; })).RequireRateLimiting("membres");
+app.MapPost("/api/espace-membre/correction", (DemandeCorrection d) =>
+    ActionMembre(() => DemandesMembres.DemanderCorrection(bd, d.Code, d.Coordonnees, maintenant), pousser: true)).RequireRateLimiting("membres");
+app.MapPost("/api/espace-membre/correction/annuler", (LienMembre d) =>
+    ActionMembre(() => { DemandesMembres.AnnulerCorrection(bd, d.Code, maintenant); return "Votre demande est retirée."; })).RequireRateLimiting("membres");
+app.MapPost("/api/espace-membre/appareils", (LienMembre d) =>
+{
+    try { lock (bd.Verrou) return Results.Json(DemandesMembres.ListerAppareils(bd, d.Code, maintenant), jsonWeb); }
+    catch (ErreurMetier e) { return Results.Json(new ErreurDistante(e.Message), jsonWeb, statusCode: StatusCodes.Status422UnprocessableEntity); }
+}).RequireRateLimiting("membres");
+app.MapPost("/api/espace-membre/appareils/deconnecter", (DocumentDemande d) =>
+    ActionMembre(() => { DemandesMembres.DeconnecterAppareil(bd, d.Code, d.Id, maintenant); return "Cet appareil est déconnecté."; })).RequireRateLimiting("membres");
+app.MapPost("/api/espace-membre/appareils/tous", (LienMembre d) =>
+    ActionMembre(() => { DemandesMembres.DeconnecterPartout(bd, d.Code, maintenant); return "Tous vos appareils sont déconnectés."; })).RequireRateLimiting("membres");
+
+IResult DocumentMembre(Func<byte[]> produire, string type, string nom)
+{
+    try
+    {
+        byte[] contenu;
+        lock (bd.Verrou) contenu = produire();
+        return Results.File(contenu, type, nom);
+    }
+    catch (ErreurMetier e) { return Results.Json(new ErreurDistante(e.Message), jsonWeb, statusCode: StatusCodes.Status422UnprocessableEntity); }
+}
+app.MapPost("/api/espace-membre/releve", (DocumentDemande d) =>
+    DocumentMembre(() => DemandesMembres.Releve(bd, d.Code, (int)d.Id, maintenant), "application/pdf", $"releve-{d.Id}.pdf")).RequireRateLimiting("membres");
+app.MapPost("/api/espace-membre/pv", (DocumentDemande d) =>
+    DocumentMembre(() => DemandesMembres.ProcesVerbal(bd, d.Code, d.Id, maintenant), "application/pdf", "proces-verbal.pdf")).RequireRateLimiting("membres");
+app.MapPost("/api/espace-membre/agenda", (LienMembre d) =>
+    DocumentMembre(() => System.Text.Encoding.UTF8.GetBytes(DemandesMembres.Agenda(bd, d.Code, maintenant)), "text/calendar; charset=utf-8", "reunions.ics")).RequireRateLimiting("membres");
+
+// Notifications sur le téléphone du membre : la clé publique, puis l'abonnement lié au membre connecté.
+app.MapGet("/api/membre/notifications", () => Results.Json(new { cle = notifications.ClePublique }, jsonWeb));
+app.MapPost("/api/membre/notifications/abonner", (AbonnementMembre d) =>
+{
+    try
+    {
+        lock (bd.Verrou)
+        {
+            var id = DemandesMembres.Identifier(bd, d.Code, maintenant);
+            if (id == 0) return Results.NotFound();
+            notifications.AbonnerMembre(id, new AbonnementPush(d.Endpoint, d.P256dh, d.Auth));
+        }
+        return Results.Ok();
+    }
+    catch (ErreurMetier e) { return Results.Json(new ErreurDistante(e.Message), jsonWeb, statusCode: StatusCodes.Status422UnprocessableEntity); }
+}).RequireRateLimiting("membres");
+app.MapPost("/api/membre/notifications/etat", (AbonnementMembre d) =>
+{
+    lock (bd.Verrou)
+    {
+        var id = DemandesMembres.Identifier(bd, d.Code, maintenant);
+        return Results.Json(new { abonne = id != 0 && notifications.MembreAbonne(id, d.Endpoint) }, jsonWeb);
+    }
+}).RequireRateLimiting("membres");
+app.MapPost("/api/membre/notifications/desabonner", (AbonnementMembre d) =>
+{
+    lock (bd.Verrou)
+        if (DemandesMembres.Identifier(bd, d.Code, maintenant) is var id and not 0 && notifications.MembreAbonne(id, d.Endpoint))
+            notifications.Desabonner(d.Endpoint);
+    return Results.Ok();
+}).RequireRateLimiting("membres");
+
+/// Description courte de l'appareil, pour la liste « Mes appareils » (rien de plus n'est gardé du navigateur).
+static string Appareil(string ua)
+{
+    var systeme = ua.Contains("iPhone") ? "iPhone" : ua.Contains("iPad") ? "iPad" : ua.Contains("Android") ? "Android"
+        : ua.Contains("Windows") ? "Windows" : ua.Contains("Mac OS") ? "Mac" : ua.Contains("Linux") ? "Linux" : "";
+    var navigateur = ua.Contains("SamsungBrowser") ? "Samsung Internet" : ua.Contains("Edg/") ? "Edge" : ua.Contains("OPR/") ? "Opera"
+        : ua.Contains("Firefox/") || ua.Contains("FxiOS") ? "Firefox" : ua.Contains("Chrome/") || ua.Contains("CriOS") ? "Chrome" : ua.Contains("Safari/") ? "Safari" : "";
+    return string.Join(", ", new[] { systeme, navigateur }.Where(x => x != ""));
+}
+
+// Photos de profil, pour les administrateurs connectés (liste des membres, émargement, inscriptions à valider).
+app.MapGet("/photos/membre/{id:long}", (long id, HttpContext http) => Photo(http, s => s.Membres.LirePhoto(id)));
+app.MapGet("/photos/inscription/{id:long}", (long id, HttpContext http) => Photo(http, s => s.Membres.LirePhotoInscription(id)));
+
+IResult Photo(HttpContext http, Func<Services, byte[]?> lire)
+{
+    if (connexion.Retrouver(Jeton(http)) is not { } admin) return Results.Unauthorized();
+    byte[]? image;
+    lock (bd.Verrou) image = lire(Services.SurPlace(bd, admin, maintenant));
+    if (image is null) return Results.NotFound();
+    http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+    http.Response.Headers.CacheControl = "private, no-cache";
+    // Le navigateur garde la photo et ne la recharge que si elle a changé.
+    var etiquette = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{Convert.ToHexString(SHA256.HashData(image))[..16]}\"");
+    return Results.File(image, Photos.Type(image), entityTag: etiquette);
+}
+
+IResult ActionMembre(Func<string> action, bool pousser = false)
 {
     try
     {
@@ -167,7 +336,8 @@ IResult ActionMembre(Func<string> action)
         lock (bd.Verrou)
         {
             message = action();
-            Diffuser(0, pousser: false);
+            // Une demande du membre (paiement, absence, correction) prévient aussi le bureau sur ses appareils.
+            Diffuser(0, pousser);
         }
         return Results.Json(new { message }, jsonWeb);
     }
@@ -365,6 +535,7 @@ void Diffuser(long auteurId, bool pousser = true)
     foreach (var canal in abonnes.Values) canal.Writer.TryWrite(message);
     if (pousser)
         notifications.Envoyer(ParametresDuGroupe().NomGroupe, $"{derniere.auteur} : {derniere.action}{(derniere.detail == "" ? "" : ", " + derniere.detail)}", auteurId);
+    notifications.EnvoyerAvisMembres();
 }
 
 Parametres ParametresDuGroupe() => Services.SurPlace(bd, new Administrateur(0, "", "", Role.Secretaire, true), maintenant).Admins.LireParametres();
@@ -525,6 +696,15 @@ public sealed record LienMembre(string Code);
 public sealed record VoteDemande(string Code, long Vote, ChoixVote Choix);
 public sealed record EmargementDemande(string Code, string Jeton);
 public sealed record DocumentDemande(string Code, long Id);
+public sealed record ConnexionMembre(string Identifiant, string MotDePasse);
+public sealed record CalculPaiement(string Code, int NombreMois);
+public sealed record DeclarationPaiement(string Code, int NombreMois, string Operateur, string Reference, DateOnly Date);
+public sealed record AnnonceAbsence(string Code, long ReunionId, string Motif);
+public sealed record DemandeCorrection(string Code, Coordonnees Coordonnees);
+public sealed record AbonnementMembre(string Code, string Endpoint, string P256dh, string Auth);
+public sealed record MotDePasseMembre(string Code, string Actuel, string Nouveau);
+public sealed record PhotoMembre(string Code, byte[] Image);
+public sealed record InscriptionDemande(string Jeton, DemandeInscription Demande);
 
 partial class Program
 {

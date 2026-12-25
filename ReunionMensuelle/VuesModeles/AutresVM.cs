@@ -248,12 +248,14 @@ public sealed class ParametresVM : Page
     public string NomGroupe { get; set; } = "";
     public string Devise { get; set; } = "";
     public string Seuil { get; set; } = "";
+    public string NumeroPaiement { get; set; } = "";
     public DateTime? PremiereUtilisation { get; set; }
 
     protected override void Charger()
     {
         var p = Parametres;
         (NomGroupe, Devise, Seuil) = (p.NomGroupe, p.Devise, p.SeuilAbsences.ToString(CultureInfo.InvariantCulture));
+        NumeroPaiement = p.NumeroPaiement;
         PremiereUtilisation = EnDateTime(p.PremiereUtilisation);
         Documents = Services.Admins.ListerDocuments().Select(d => new LigneDocument(d)).ToList();
         Annonces = Services.Admins.ListerAnnonces(false).Select(a => new LigneAnnonce(a)).ToList();
@@ -265,7 +267,7 @@ public sealed class ParametresVM : Page
     {
         if (!int.TryParse(Seuil, out var seuil)) throw new ErreurMetier("Le seuil d'absences doit être un nombre entier.");
         // Les montants des amendes se règlent sur le site : on les garde tels quels.
-        var nouveaux = Services.Admins.LireParametres() with { NomGroupe = NomGroupe, Devise = Devise, SeuilAbsences = seuil, PremiereUtilisation = Calendrier.DebutMois(EnDate(PremiereUtilisation)) };
+        var nouveaux = Services.Admins.LireParametres() with { NomGroupe = NomGroupe, Devise = Devise, SeuilAbsences = seuil, NumeroPaiement = NumeroPaiement.Trim(), PremiereUtilisation = Calendrier.DebutMois(EnDate(PremiereUtilisation)) };
         Services.Admins.EnregistrerParametres(nouveaux);
         Ouvrir();
         _apresEnregistrement(nouveaux);

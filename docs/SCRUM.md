@@ -24,9 +24,11 @@ Le projet suit le Guide Scrum. Le dossier de projet complet (PDF) détaille chaq
 | Sprint | Dates | Sprint Goal | Incrément |
 |---|---|---|---|
 | 1 à 6 | 2026 | Du premier logiciel Windows à la version 6.0 (reconstitués à partir des versions livrées) | v1 à v6.0 |
+| 6 bis | déc. 2026 | Une personne invitée s'inscrit elle-même depuis son téléphone et chaque membre a son compte | v6.1 |
+| 6 ter | déc. 2026 | Le membre fait seul, depuis son téléphone, ce qui demandait d'appeler le bureau (payer, prévenir d'une absence, corriger sa fiche, retrouver ses documents) | v6.2 |
 | 7 | 28 déc. 2026 – 8 janv. 2027 | Le bureau tient la réunion du 3 janvier 2027 avec le logiciel en ligne, sans papier | Logiciel en ligne |
-| 8 | 11 – 22 janv. 2027 | Chaque membre actif suit sa situation depuis son téléphone, et le logiciel tient la charge d'une réunion complète | v6.1 |
-| 9 | 25 janv. – 5 févr. 2027 | La réunion tient dans ses 90 minutes, les absents sont informés le jour même, la version Windows fait tout ce que fait le site | v6.2 |
+| 8 | 11 – 22 janv. 2027 | Chaque membre actif suit sa situation depuis son téléphone, et le logiciel tient la charge d'une réunion complète | v6.3 |
+| 9 | 25 janv. – 5 févr. 2027 | La réunion tient dans ses 90 minutes, les absents sont informés le jour même, la version Windows fait tout ce que fait le site | v6.4 |
 
 ## Événements (sprints de deux semaines)
 

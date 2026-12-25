@@ -51,7 +51,50 @@ sealed class Notifications
             """, ("$e", a.Endpoint), ("$p", a.P256dh), ("$a", a.Auth), ("$i", adminId));
     }
 
-    public void Desabonner(string endpoint) => _bd.Executer("DELETE FROM abonnement_push WHERE endpoint = $e", ("$e", endpoint));
+    public void Desabonner(string endpoint)
+    {
+        _bd.Executer("DELETE FROM abonnement_push WHERE endpoint = $e", ("$e", endpoint));
+        _bd.Executer("DELETE FROM abonnement_membre WHERE endpoint = $e", ("$e", endpoint));
+    }
+
+    // ---------- Notifications aux membres (version 6.2) ----------
+
+    public void AbonnerMembre(long membreId, AbonnementPush a)
+    {
+        if (!AdresseAcceptee(a.Endpoint)) throw new ErreurMetier("Ce navigateur utilise un service de notifications inconnu.");
+        if (Push.DepuisBase64Url(a.P256dh).Length != 65 || Push.DepuisBase64Url(a.Auth).Length != 16)
+            throw new ErreurMetier("L'abonnement envoyé par le navigateur n'est pas valide.");
+        _bd.Executer("""
+            INSERT INTO abonnement_membre (endpoint, p256dh, auth, membre_id) VALUES ($e, $p, $a, $i)
+            ON CONFLICT (endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, membre_id = excluded.membre_id
+            """, ("$e", a.Endpoint), ("$p", a.P256dh), ("$a", a.Auth), ("$i", membreId));
+    }
+
+    public bool MembreAbonne(long membreId, string endpoint) =>
+        _bd.Nombre("SELECT COUNT(*) FROM abonnement_membre WHERE endpoint = $e AND membre_id = $m", ("$e", endpoint), ("$m", membreId)) > 0;
+
+    /// <summary>Envoie les messages en attente (paiement confirmé, vote ouvert, annonce…), dans la langue de chaque membre.</summary>
+    public void EnvoyerAvisMembres()
+    {
+        var avis = DemandesMembres.PrendreAvis(_bd);
+        if (avis.Count == 0) return;
+        var groupe = Services.SurPlace(_bd, new Administrateur(0, "", "", Role.Verificateur, true), () => DateTime.UtcNow).Admins.LireParametres().NomGroupe;
+        var envois = new List<(AbonnementPush, byte[])>();
+        foreach (var a in avis)
+        {
+            var abonnes = _bd.Lire("""
+                SELECT a.endpoint, a.p256dh, a.auth, m.langue FROM abonnement_membre a JOIN membre m ON m.id = a.membre_id
+                WHERE m.date_depart IS NULL AND ($m IS NULL OR m.id = $m)
+                """, l => (new AbonnementPush(l.GetString(0), l.GetString(1), l.GetString(2)), l.GetString(3)), ("$m", a.MembreId));
+            foreach (var (abonne, langue) in abonnes)
+                envois.Add((abonne, JsonSerializer.SerializeToUtf8Bytes(new { titre = groupe, texte = langue == "en" ? a.TexteEn : a.TexteFr, url = "membre.html" })));
+        }
+        if (envois.Count == 0) return;
+        _ = Task.Run(async () =>
+        {
+            foreach (var (abonne, message) in envois) await EnvoyerA(abonne, message);
+        });
+    }
 
     /// <summary>Envoie à tous les administrateurs actifs abonnés, sauf à l'auteur de la modification.</summary>
     public void Envoyer(string titre, string texte, long saufAdmin = -1)
@@ -122,6 +165,12 @@ sealed class Notifications
         var p = s.Admins.LireParametres();
         Envoyer(p.NomGroupe, $"Réunion {(moment == "veille" ? "demain" : "aujourd'hui")}, {Calendrier.DateLongue(prochaine.Date)}, de 8 h 30 à 10 h."
             + (prochaine.Lieu == "" ? "" : $" Lieu : {prochaine.Lieu}.") + (moment == "veille" ? " Le rapport du trésorier est prêt sur l'accueil." : ""));
+        // Les membres abonnés reçoivent le même rappel, sans le rapport du trésorier.
+        var fr = $"Réunion {(moment == "veille" ? "demain" : "aujourd'hui")}, {Calendrier.DateLongue(prochaine.Date)}, de 8 h 30 à 10 h." + (prochaine.Lieu == "" ? "" : $" Lieu : {prochaine.Lieu}.");
+        var en = $"Meeting {(moment == "veille" ? "tomorrow" : "today")}, {prochaine.Date.ToString("dddd d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))}, 8:30 to 10:00 a.m." + (prochaine.Lieu == "" ? "" : $" Place: {prochaine.Lieu}.");
+        _bd.Executer("INSERT INTO avis_membre (membre_id, texte_fr, texte_en, quand) VALUES (NULL, $f, $e, $q)", ("$f", fr), ("$e", en),
+            ("$q", heure.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)));
+        EnvoyerAvisMembres();
     }
 }
 

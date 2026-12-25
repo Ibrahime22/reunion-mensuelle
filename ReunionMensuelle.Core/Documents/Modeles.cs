@@ -76,6 +76,40 @@ public static class DocumentsReunion
         return pdf.Produire();
     }
 
+    /// <summary>Relevé des cotisations d'un membre pour une année : sert d'attestation de paiement.</summary>
+    public static byte[] ReleveCotisations(Services s, long membreId, int annee, string langue = "fr")
+    {
+        var l = Langue.De(langue);
+        var p = s.Admins.LireParametres();
+        var membre = s.Membres.Lister(true).First(m => m.Id == membreId);
+        var lignes = s.Cotisations.LireCompte(membreId).Where(x => x.Annee == annee).ToList();
+        var versements = s.Cotisations.ListerVersements(membreId).Where(v => !v.Annule && v.Date.Year == annee).OrderBy(v => v.Date).ThenBy(v => v.Id).ToList();
+        var pdf = new FichierPdf(l.T("Relevé de cotisations {0}, {1}", annee, membre.NomComplet));
+        pdf.EnTete(p.NomGroupe);
+        pdf.Titre(l.T("Relevé de cotisations {0}", annee));
+        pdf.Paragraphe(l.T("Membre : {0}, identifiant {1}", membre.NomComplet, membre.Code));
+        if (membre.NomPere != "") pdf.Paragraphe(l.T("Fils ou fille de {0}", membre.NomPere));
+        pdf.Paragraphe(l.T("Membre depuis le {0}", l.DateLongue(membre.DateInscription)));
+        pdf.Paragraphe(l.T("Cotisation mensuelle : {0}", Montant.Afficher(membre.CotisationMensuelle, p.Devise)));
+        pdf.SousTitre(l.T("Cotisations de l'année"));
+        if (lignes.Count == 0) pdf.Paragraphe(l.T("Aucune cotisation suivie par le logiciel pour cette année."));
+        else
+        {
+            pdf.Tableau([l.T("Mois"), l.T("Dû"), l.T("Payé"), l.T("Reste")], [2, 1, 1, 1],
+                lignes.Select(x => new[] { l.MoisAnnee(x.Annee, x.Mois), Montant.Afficher(x.Du, p.Devise), Montant.Afficher(x.Paye, p.Devise), Montant.Afficher(x.Reste, p.Devise) }), 1, 2, 3);
+            pdf.Paragraphe(l.T("Total dû : {0}. Total payé : {1}. Reste à payer : {2}.",
+                Montant.Afficher(lignes.Sum(x => x.Du), p.Devise), Montant.Afficher(lignes.Sum(x => x.Paye), p.Devise), Montant.Afficher(lignes.Sum(x => x.Reste), p.Devise)), gras: true);
+        }
+        pdf.SousTitre(l.T("Versements reçus en {0}", annee));
+        if (versements.Count == 0) pdf.Paragraphe(l.T("Aucun versement reçu cette année."));
+        else
+            pdf.Tableau([l.T("Date"), l.T("Mois de cotisation"), l.T("Mode"), l.T("Montant")], [1.2, 1.6, 1.6, 1],
+                versements.Select(v => new[] { Calendrier.DateCourte(v.Date), l.MoisAnnee(v.Annee, v.Mois), v.Reference == "" ? l.T(v.Mode) : $"{l.T(v.Mode)} {v.Reference}", Montant.Afficher(v.Montant, p.Devise) }), 3);
+        pdf.Espace(14);
+        pdf.Paragraphe(l.T("Relevé établi le {0} par le logiciel du groupe, d'après les paiements enregistrés par le trésorier.", l.DateLongue(s.Aujourdhui)));
+        return pdf.Produire();
+    }
+
     /// <summary>Rapport à présenter aux membres : argent, présences et décisions d'une année.</summary>
     public static byte[] RapportAnnuel(Services s, int annee, string langue = "fr")
     {

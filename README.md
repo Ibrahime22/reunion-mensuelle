@@ -19,7 +19,15 @@ Logiciel complet pour gérer une association qui se réunit chaque mois : membre
 **Membres**
 - Inscription avec identifiant unique (initiale du nom + 5 chiffres), cotisation propre à chaque membre, alerte de doublon
 - Dossier complet : paiements, présences, amendes, prêts ; langue des messages (français ou anglais)
-- Page personnelle de chaque membre par lien secret, en lecture seule
+- Inscription par lien envoyé par WhatsApp ou SMS, validée par le bureau ; photo de profil et nom du père
+- Compte de chaque membre (identifiant + mot de passe choisi), mot de passe provisoire donné par le président
+
+**Espace du membre (téléphone)**
+- Onglets Accueil, Cotisations, Réunions, Documents, Profil ; application installable sur l'écran d'accueil
+- Paiement Orange Money / Mobile Money déclaré par le membre, confirmé par le trésorier, reçu automatique
+- Absence annoncée à l'avance, correction de coordonnées validée par le secrétaire
+- Relevé annuel PDF, procès-verbaux et décisions, agenda .ics avec rappel la veille
+- Notifications (vote, annonce, rappel, paiement confirmé), appareils connectés et « Se déconnecter partout »
 
 **Réunions**
 - Réunions de l'année créées automatiquement, compte à rebours, heure de Guinée en direct
@@ -50,9 +58,9 @@ Logiciel complet pour gérer une association qui se réunit chaque mois : membre
 | **Mode sombre** | **Interface en anglais** |
 | ![Mode sombre](docs/captures/sombre.jpg) | ![Anglais](docs/captures/anglais.jpg) |
 
-**Page du membre sur téléphone** : annonces, reste à payer, vote.
+**Espace du membre sur téléphone** : accueil, paiement Orange Money, documents.
 
-![Page du membre](docs/captures/telephone.jpg)
+![Espace du membre](docs/captures/telephone.jpg)
 
 *Les noms et montants des captures sont des données de démonstration.*
 

@@ -184,6 +184,32 @@ public sealed class DialogueWindows : IDialogue
 
     public void OuvrirDossier(DossierVM dossier) => new DossierFenetre(dossier) { Owner = Active }.ShowDialog();
 
+    /// <summary>Photo de profil : réduite à 480 pixels au plus et enregistrée en JPEG, comme sur le site.</summary>
+    public byte[]? ChoisirPhoto()
+    {
+        var boite = new OpenFileDialog { Filter = "Photos|*.jpg;*.jpeg;*.png;*.webp;*.bmp;*.heic" };
+        if (boite.ShowDialog(Active) != true) return null;
+        try
+        {
+            var source = new System.Windows.Media.Imaging.BitmapImage();
+            source.BeginInit();
+            source.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            source.UriSource = new Uri(boite.FileName);
+            source.EndInit();
+            var echelle = Math.Min(1.0, 480.0 / Math.Max(source.PixelWidth, source.PixelHeight));
+            var reduite = new System.Windows.Media.Imaging.TransformedBitmap(source, new System.Windows.Media.ScaleTransform(echelle, echelle));
+            var jpeg = new System.Windows.Media.Imaging.JpegBitmapEncoder { QualityLevel = 85 };
+            jpeg.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(reduite));
+            using var flux = new MemoryStream();
+            jpeg.Save(flux);
+            return flux.ToArray();
+        }
+        catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException)
+        {
+            throw new ErreurMetier("Cette photo ne peut pas être lue. Essayez une photo JPEG ou PNG. " + e.Message);
+        }
+    }
+
     private static MessageBoxResult Afficher(string texte, MessageBoxButton boutons, MessageBoxImage image) => Active is { } fenetre
         ? MessageBox.Show(fenetre, texte, Titre, boutons, image)
         : MessageBox.Show(texte, Titre, boutons, image);

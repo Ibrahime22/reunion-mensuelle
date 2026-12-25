@@ -1,5 +1,31 @@
 # Historique des versions
 
+## 6.2.0 — décembre 2026
+
+### Espace du membre, version professionnelle
+
+- **Onglets** Accueil, Cotisations, Réunions, Documents, Profil, avec barre en bas de l'écran sur téléphone
+- **Accueil** : à jour ou montant en retard, prochaine réunion, vote en cours, demandes en attente, annonces
+- **Paiement Orange Money / Mobile Money déclaré** par le membre, confirmé ou refusé par le trésorier (reçu automatique)
+- **Absence annoncée** à l'avance, excusée ou refusée par le secrétaire
+- **Correction de coordonnées** demandée par le membre, validée par le secrétaire (ancien et nouveau côte à côte)
+- **Agenda** (.ics, rappel la veille), **relevé annuel PDF**, **procès-verbaux et décisions** lisibles par les membres
+- **Notifications au membre** : vote ouvert, annonce, rappel de réunion, réponses du bureau
+- **Application installable** sur l'écran d'accueil (Android, iPhone)
+- **Mes appareils connectés** et **Se déconnecter partout**
+- Nouvelle page **Demandes des membres** pour le bureau ; version Windows au même niveau
+
+### Qualité
+
+- 59 tests des règles (xUnit)
+- 95 étapes de parcours dans le navigateur (Playwright)
+
+## 6.1.0 — décembre 2026
+
+- **Inscription par lien** envoyé par WhatsApp ou SMS, validée par le bureau ; identifiant attribué automatiquement
+- **Comptes des membres** : identifiant + mot de passe choisi par le membre ; mot de passe provisoire donné par le président
+- **Photo de profil** et **nom du père**
+
 ## 6.0.0 — décembre 2026
 
 ### Nouveautés de la version 6.0

@@ -8,7 +8,7 @@ public sealed record Requete(string Sql, params (string Nom, object? Valeur)[] P
 /// <summary>Accès au fichier SQLite. Les montants sont stockés en centièmes, les dates en AAAA-MM-JJ.</summary>
 public sealed class BaseDeDonnees
 {
-    private const int VersionSchema = 6;
+    private const int VersionSchema = 8;
     private readonly string _chaine;
 
     /// <summary>Tenu pendant chaque action, pour que deux personnes ne se marchent pas sur les pieds.</summary>
@@ -49,6 +49,13 @@ public sealed class BaseDeDonnees
                 Executer("ALTER TABLE versement ADD COLUMN reference TEXT NOT NULL DEFAULT ''");
             if (Nombre("SELECT COUNT(*) FROM pragma_table_info('membre') WHERE name = 'langue'") == 0)
                 Executer("ALTER TABLE membre ADD COLUMN langue TEXT NOT NULL DEFAULT 'fr'");
+            // Version 8 : appareils des membres (demandes, notifications : nouvelles tables).
+            foreach (var colonne in new[] { "appareil TEXT NOT NULL DEFAULT ''", "cree INTEGER NOT NULL DEFAULT 0", "vu INTEGER NOT NULL DEFAULT 0" })
+                if (Nombre($"SELECT COUNT(*) FROM pragma_table_info('session_membre') WHERE name = '{colonne.Split(' ')[0]}'") == 0)
+                    Executer($"ALTER TABLE session_membre ADD COLUMN {colonne}");
+            // Version 7 : nom du père (inscription par lien, comptes et photos des membres : nouvelles tables).
+            if (Nombre("SELECT COUNT(*) FROM pragma_table_info('membre') WHERE name = 'nom_pere'") == 0)
+                Executer("ALTER TABLE membre ADD COLUMN nom_pere TEXT NOT NULL DEFAULT ''");
             if (version == 2)
                 // Version 2 : les cotisations étaient réclamées depuis 2017. Elles le sont maintenant depuis la première utilisation.
                 ExecuterEnsemble([
@@ -145,7 +152,7 @@ public sealed class BaseDeDonnees
             lock (Verrou) Executer("VACUUM INTO $f", ("$f", temporaire));
             using (var connexion = Ouvrir(Chaine(temporaire)))
             // Les sessions et les abonnements aux notifications restent liés à ce serveur.
-            using (var commande = Preparer(connexion, "DELETE FROM session; DELETE FROM abonnement_push; DELETE FROM action_faite", []))
+            using (var commande = Preparer(connexion, "DELETE FROM session; DELETE FROM abonnement_push; DELETE FROM action_faite; DELETE FROM session_membre; DELETE FROM abonnement_membre", []))
                 commande.ExecuteNonQuery();
             return File.ReadAllBytes(temporaire);
         }
@@ -238,7 +245,8 @@ public sealed class BaseDeDonnees
             date_depart TEXT NULL,
             cotisation_cents INTEGER NOT NULL CHECK (cotisation_cents >= 0),
             sans_whatsapp INTEGER NOT NULL DEFAULT 0,
-            langue TEXT NOT NULL DEFAULT 'fr'
+            langue TEXT NOT NULL DEFAULT 'fr',
+            nom_pere TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS lien_membre (
             membre_id INTEGER PRIMARY KEY REFERENCES membre(id),
@@ -319,6 +327,106 @@ public sealed class BaseDeDonnees
             empreinte TEXT PRIMARY KEY,
             admin_id INTEGER NOT NULL REFERENCES administrateur(id),
             expire INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS compte_membre (
+            membre_id INTEGER PRIMARY KEY REFERENCES membre(id),
+            sel TEXT NOT NULL,
+            empreinte TEXT NOT NULL,
+            iterations INTEGER NOT NULL,
+            provisoire INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS session_membre (
+            empreinte TEXT PRIMARY KEY,
+            membre_id INTEGER NOT NULL REFERENCES membre(id),
+            expire INTEGER NOT NULL,
+            appareil TEXT NOT NULL DEFAULT '',
+            cree INTEGER NOT NULL DEFAULT 0,
+            vu INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS declaration_paiement (
+            id INTEGER PRIMARY KEY,
+            membre_id INTEGER NOT NULL REFERENCES membre(id),
+            premier TEXT NOT NULL,
+            dernier TEXT NOT NULL,
+            montant_cents INTEGER NOT NULL,
+            operateur TEXT NOT NULL,
+            reference TEXT NOT NULL,
+            date TEXT NOT NULL,
+            quand TEXT NOT NULL,
+            statut INTEGER NOT NULL DEFAULT 0,
+            motif TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS absence_annoncee (
+            id INTEGER PRIMARY KEY,
+            membre_id INTEGER NOT NULL REFERENCES membre(id),
+            reunion_id INTEGER NOT NULL REFERENCES reunion(id),
+            motif TEXT NOT NULL,
+            quand TEXT NOT NULL,
+            statut INTEGER NOT NULL DEFAULT 0,
+            reponse TEXT NOT NULL DEFAULT '',
+            UNIQUE (membre_id, reunion_id)
+        );
+        CREATE TABLE IF NOT EXISTS demande_correction (
+            id INTEGER PRIMARY KEY,
+            membre_id INTEGER NOT NULL REFERENCES membre(id),
+            telephone TEXT NOT NULL,
+            courriel TEXT NOT NULL,
+            quartier TEXT NOT NULL,
+            commune TEXT NOT NULL,
+            pays TEXT NOT NULL,
+            langue TEXT NOT NULL,
+            sans_whatsapp INTEGER NOT NULL,
+            quand TEXT NOT NULL,
+            statut INTEGER NOT NULL DEFAULT 0,
+            motif TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS abonnement_membre (
+            endpoint TEXT PRIMARY KEY,
+            p256dh TEXT NOT NULL,
+            auth TEXT NOT NULL,
+            membre_id INTEGER NOT NULL REFERENCES membre(id)
+        );
+        CREATE TABLE IF NOT EXISTS avis_membre (
+            id INTEGER PRIMARY KEY,
+            membre_id INTEGER NULL REFERENCES membre(id),
+            texte_fr TEXT NOT NULL,
+            texte_en TEXT NOT NULL,
+            quand TEXT NOT NULL,
+            envoye INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS photo_membre (
+            membre_id INTEGER PRIMARY KEY REFERENCES membre(id),
+            type TEXT NOT NULL,
+            contenu BLOB NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS invitation (
+            empreinte TEXT PRIMARY KEY,
+            nom TEXT NOT NULL,
+            telephone TEXT NOT NULL,
+            expire TEXT NOT NULL,
+            utilisee INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS inscription (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            prenom TEXT NOT NULL,
+            nom TEXT NOT NULL,
+            nom_pere TEXT NOT NULL,
+            telephone TEXT NOT NULL,
+            courriel TEXT NOT NULL,
+            quartier TEXT NOT NULL,
+            commune TEXT NOT NULL,
+            pays TEXT NOT NULL,
+            langue TEXT NOT NULL,
+            sans_whatsapp INTEGER NOT NULL,
+            sel TEXT NOT NULL,
+            empreinte TEXT NOT NULL,
+            iterations INTEGER NOT NULL,
+            photo_type TEXT NULL,
+            photo BLOB NULL,
+            quand TEXT NOT NULL,
+            statut INTEGER NOT NULL DEFAULT 0,
+            motif TEXT NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS journal (
             id INTEGER PRIMARY KEY,

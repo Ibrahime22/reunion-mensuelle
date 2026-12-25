@@ -828,4 +828,255 @@ public sealed class ReglesTests
             Assert.True(DocumentsReunion.ClasseurAnnee(_s, 2026, langue).Length > 1000);
         }
     }
+
+    // ---------- Version 6.1 : inscription par lien, comptes des membres, photo ----------
+
+    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0, 1, 1, 0];
+
+    private static DemandeInscription Demande(string telephone = "622000009", string pere = "Mamadou Diallo", string motDePasse = "mon-secret-1") =>
+        new("Binta", "Barry", pere, telephone, "", "Kaloum", "Kaloum", "Guinée", "fr", false, motDePasse, Jpeg);
+
+    [Fact]
+    public void Une_inscription_en_ligne_garde_son_identifiant_et_attend_la_validation()
+    {
+        Inscrire("Awa", new(2026, 1, 1));
+        var secretaire = Pour(Role.Secretaire);
+        Refuse(() => Pour(Role.Tresorier).Membres.Inviter("Binta", "622000009"));
+        Refuse(() => secretaire.Membres.Inviter("Awa", "620000001")); // déjà membre
+        var lien = secretaire.Membres.Inviter("Binta", "622 00 00 09").Lien;
+        Assert.NotNull(ComptesMembres.LireInvitation(_bd, lien, () => _maintenant));
+        Refuse(() => ComptesMembres.Inscrire(_bd, lien, Demande(pere: " "), () => _maintenant)); // nom du père obligatoire
+        Refuse(() => ComptesMembres.Inscrire(_bd, lien, Demande(motDePasse: "court"), () => _maintenant));
+        var code = ComptesMembres.Inscrire(_bd, lien, Demande(), () => _maintenant);
+        Assert.Equal("B00002", code);
+        Refuse(() => ComptesMembres.Inscrire(_bd, lien, Demande("622000010"), () => _maintenant)); // le lien ne sert qu'une fois
+        Assert.Null(ComptesMembres.LireInvitation(_bd, lien, () => _maintenant));
+        // Un membre inscrit à la main pendant l'attente ne prend pas le numéro déjà donné.
+        Assert.Equal("D00003", Inscrire("Oumou", new(2026, 12, 1)).Code);
+        var erreur = Assert.Throws<ErreurMetier>(() => ComptesMembres.Connecter(_bd, code, "mon-secret-1", () => _maintenant));
+        Assert.Contains("validation", erreur.Message);
+
+        var attente = secretaire.Membres.ListerInscriptions().Single();
+        Assert.True(attente.APhoto);
+        var binta = secretaire.Membres.AccepterInscription(attente.Id, 25_000m);
+        Assert.Equal(("B00002", "Mamadou Diallo", true, true), (binta.Code, binta.NomPere, binta.ACompte, binta.APhoto));
+        Assert.Empty(secretaire.Membres.ListerInscriptions());
+        Refuse(() => secretaire.Membres.AccepterInscription(attente.Id, 25_000m));
+        Assert.Equal(25_000m, _s.Cotisations.ListerMois(2026, 12).Single(l => l.MembreId == binta.Id).Du);
+
+        var jeton = ComptesMembres.Connecter(_bd, "b00002", "mon-secret-1", () => _maintenant);
+        var page = EspaceMembre.Lire(_bd, jeton, () => _maintenant)!;
+        Assert.Equal(("B00002", "Mamadou Diallo", true), (page.Code, page.NomPere, page.Connecte));
+        Assert.StartsWith("data:image/jpeg;base64,", page.Photo);
+    }
+
+    [Fact]
+    public void Un_membre_se_connecte_avec_son_identifiant_et_le_president_peut_changer_son_mot_de_passe()
+    {
+        var awa = Inscrire("Awa", new(2026, 1, 1));
+        var lien = _s.Membres.CreerLien(awa.Id);
+        Assert.False(EspaceMembre.Lire(_bd, lien, () => _maintenant)!.ACompte);
+        ComptesMembres.ChangerMotDePasse(_bd, lien, "", "awa-secret-1", () => _maintenant);
+        Refuse(() => ComptesMembres.ChangerMotDePasse(_bd, lien, "faux", "autre-secret", () => _maintenant)); // l'ancien est demandé
+        var jeton = ComptesMembres.Connecter(_bd, awa.Code, "awa-secret-1", () => _maintenant);
+        Assert.Equal(awa.Id, EspaceMembre.Lire(_bd, jeton, () => _maintenant) is { } p && p.Code == awa.Code ? awa.Id : 0);
+
+        for (var i = 0; i < 5; i++) Refuse(() => ComptesMembres.Connecter(_bd, awa.Code, "mauvais", () => _maintenant));
+        Refuse(() => ComptesMembres.Connecter(_bd, awa.Code, "awa-secret-1", () => _maintenant)); // bloqué une minute
+        _maintenant = _maintenant.AddMinutes(2);
+
+        Refuse(() => Pour(Role.Secretaire).Membres.ReinitialiserMotDePasse(awa.Id)); // réservé au président
+        var provisoire = _s.Membres.ReinitialiserMotDePasse(awa.Id);
+        Assert.Null(EspaceMembre.Lire(_bd, jeton, () => _maintenant)); // les téléphones connectés sont déconnectés
+        Refuse(() => ComptesMembres.Connecter(_bd, awa.Code, "awa-secret-1", () => _maintenant));
+        var nouveau = ComptesMembres.Connecter(_bd, awa.Code, provisoire, () => _maintenant);
+        Assert.True(EspaceMembre.Lire(_bd, nouveau, () => _maintenant)!.MotDePasseProvisoire);
+        ComptesMembres.ChangerMotDePasse(_bd, nouveau, "", "awa-nouveau-2", () => _maintenant); // provisoire : pas besoin de l'ancien
+        Assert.False(EspaceMembre.Lire(_bd, nouveau, () => _maintenant)!.MotDePasseProvisoire);
+
+        _s.Membres.MarquerDepart(awa.Id);
+        Assert.Null(EspaceMembre.Lire(_bd, nouveau, () => _maintenant));
+        Refuse(() => ComptesMembres.Connecter(_bd, awa.Code, "awa-nouveau-2", () => _maintenant));
+    }
+
+    [Fact]
+    public void Seules_de_vraies_images_servent_de_photo()
+    {
+        var awa = Inscrire("Awa", new(2026, 1, 1));
+        Refuse(() => _s.Membres.ChangerPhoto(awa.Id, Encoding.UTF8.GetBytes("<script>alert(1)</script>")));
+        Refuse(() => _s.Membres.ChangerPhoto(awa.Id, new byte[Photos.TailleMaximale + 1]));
+        Refuse(() => Pour(Role.Tresorier).Membres.ChangerPhoto(awa.Id, Jpeg));
+        _s.Membres.ChangerPhoto(awa.Id, Jpeg);
+        Assert.True(_s.Membres.Lister(false).Single().APhoto);
+        Assert.Equal(Jpeg, _s.Membres.LirePhoto(awa.Id));
+        var lien = _s.Membres.CreerLien(awa.Id);
+        ComptesMembres.ChangerPhoto(_bd, lien, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0], () => _maintenant);
+        Assert.StartsWith("data:image/png", EspaceMembre.Lire(_bd, lien, () => _maintenant)!.Photo);
+        _s.Membres.SupprimerPhoto(awa.Id);
+        Assert.Null(_s.Membres.LirePhoto(awa.Id));
+        // Une inscription par erreur s'efface avec sa photo et son compte.
+        ComptesMembres.ChangerMotDePasse(_bd, lien, "", "awa-secret-1", () => _maintenant);
+        _s.Membres.SupprimerInscription(awa.Id);
+        Assert.Empty(_s.Membres.Lister(true));
+    }
+
+    [Fact]
+    public void Une_inscription_refusee_ne_donne_aucun_acces()
+    {
+        var lien = _s.Membres.Inviter("", "622000009").Lien;
+        var code = ComptesMembres.Inscrire(_bd, lien, Demande(), () => _maintenant);
+        var lien2 = _s.Membres.Inviter("", "622000009").Lien;
+        Refuse(() => ComptesMembres.Inscrire(_bd, lien2, Demande(), () => _maintenant)); // déjà en attente avec ce numéro
+        _s.Membres.RefuserInscription(_s.Membres.ListerInscriptions().Single().Id, "Personne inconnue du bureau");
+        Refuse(() => ComptesMembres.Connecter(_bd, code, "mon-secret-1", () => _maintenant));
+        Assert.Empty(_s.Membres.Lister(true));
+        _maintenant = _maintenant.AddDays(31);
+        Assert.Null(ComptesMembres.LireInvitation(_bd, lien2, () => _maintenant)); // invitation trop ancienne
+    }
+
+    // ---------- Version 6.2 : demandes faites depuis l'espace du membre ----------
+
+    private string Connecte(Membre m)
+    {
+        var lien = _s.Membres.CreerLien(m.Id);
+        ComptesMembres.ChangerMotDePasse(_bd, lien, "", "secret-" + m.Prenom, () => _maintenant);
+        return ComptesMembres.Connecter(_bd, m.Code, "secret-" + m.Prenom, () => _maintenant, "iPhone, Safari");
+    }
+
+    private List<AvisMembre> Avis() => DemandesMembres.PrendreAvis(_bd);
+
+    [Fact]
+    public void Un_paiement_declare_par_le_membre_est_encaisse_quand_le_tresorier_le_confirme()
+    {
+        var awa = Inscrire("Awa", new(2026, 11, 1));
+        var jeton = Connecte(awa);
+        // Novembre et décembre sont dus : deux mois coûtent 100 000, trois mois vont jusqu'à janvier.
+        Assert.Equal((new DateOnly(2026, 11, 1), new DateOnly(2026, 12, 1), 100_000m), DemandesMembres.Calculer(_bd, jeton, 2, () => _maintenant));
+        Assert.Equal(new DateOnly(2027, 1, 1), DemandesMembres.Calculer(_bd, jeton, 3, () => _maintenant).Dernier);
+        Refuse(() => DemandesMembres.DeclarerPaiement(_bd, jeton, 2, "Western Union", "MP261220.0930.A1", new(2026, 12, 20), () => _maintenant));
+        Refuse(() => DemandesMembres.DeclarerPaiement(_bd, jeton, 2, "Orange Money", "", new(2026, 12, 20), () => _maintenant));
+        Refuse(() => DemandesMembres.DeclarerPaiement(_bd, jeton, 2, "Orange Money", "MP261220.0930.A1", new(2026, 12, 21), () => _maintenant)); // futur
+        DemandesMembres.DeclarerPaiement(_bd, jeton, 2, "Orange Money", "MP261220.0930.A1", new(2026, 12, 20), () => _maintenant);
+        Refuse(() => DemandesMembres.DeclarerPaiement(_bd, jeton, 1, "Orange Money", "mp261220.0930.a1", new(2026, 12, 20), () => _maintenant)); // même référence
+        var declare = Pour(Role.Tresorier).Cotisations.ListerPaiementsDeclares().Single();
+        Assert.Equal((2, 100_000m, "Awa Diallo"), (declare.NombreMois, declare.Montant, declare.NomComplet));
+        Refuse(() => Pour(Role.Secretaire).Cotisations.ConfirmerPaiement(declare.Id));
+        Avis();
+        var versements = Pour(Role.Tresorier).Cotisations.ConfirmerPaiement(declare.Id);
+        Assert.Equal(2, versements.Count);
+        Assert.All(versements, v => Assert.Equal(("Orange Money", "MP261220.0930.A1"), (v.Mode, v.Reference)));
+        Assert.Empty(_s.Cotisations.ListerPaiementsDeclares());
+        Refuse(() => _s.Cotisations.ConfirmerPaiement(declare.Id));
+        var avis = Avis().Single();
+        Assert.Equal(awa.Id, avis.MembreId);
+        Assert.Contains("confirmé", avis.TexteFr);
+        Assert.Equal(StatutDemande.Acceptee, EspaceMembre.Lire(_bd, jeton, () => _maintenant)!.PaiementsDeclares!.Single().Statut);
+
+        DemandesMembres.DeclarerPaiement(_bd, jeton, 1, "Mobile Money", "MM-4455-778", new(2026, 12, 19), () => _maintenant);
+        var deuxieme = _s.Cotisations.ListerPaiementsDeclares().Single();
+        Refuse(() => _s.Cotisations.RefuserPaiement(deuxieme.Id, " ")); // le motif est montré au membre
+        _s.Cotisations.RefuserPaiement(deuxieme.Id, "Aucun paiement reçu sur le compte");
+        Assert.Contains("Aucun paiement reçu", Avis().Single().TexteFr);
+        var page = EspaceMembre.Lire(_bd, jeton, () => _maintenant)!;
+        Assert.Equal(StatutDemande.Refusee, page.PaiementsDeclares!.First().Statut);
+        Assert.Equal(0, page.Compte.Where(l => l.Annee == 2026).Sum(l => l.Reste));
+    }
+
+    [Fact]
+    public void Une_absence_annoncee_devient_excusee_quand_le_secretaire_l_accepte()
+    {
+        var awa = Inscrire("Awa", new(2026, 1, 1));
+        var binta = Inscrire("Binta", new(2026, 1, 1), nom: "Barry");
+        var jeton = Connecte(awa);
+        var page = EspaceMembre.Lire(_bd, jeton, () => _maintenant)!;
+        Assert.Equal([new DateOnly(2027, 1, 3), new DateOnly(2027, 2, 7), new DateOnly(2027, 3, 7)], page.ReunionsAVenir!.Select(r => r.Date));
+        var janvier = page.ReunionsAVenir![0].Id;
+        Refuse(() => DemandesMembres.AnnoncerAbsence(_bd, jeton, janvier, " ", () => _maintenant)); // raison obligatoire
+        Refuse(() => DemandesMembres.AnnoncerAbsence(_bd, jeton, Reunion(11).Id, "Voyage", () => _maintenant)); // déjà passée
+        DemandesMembres.AnnoncerAbsence(_bd, jeton, janvier, "Voyage à Labé", () => _maintenant);
+        DemandesMembres.AnnoncerAbsence(_bd, Connecte(binta), janvier, "Malade", () => _maintenant);
+        Assert.Equal(StatutDemande.EnAttente, EspaceMembre.Lire(_bd, jeton, () => _maintenant)!.ReunionsAVenir![0].MonAbsence!.Statut);
+        var annoncees = Pour(Role.Secretaire).Reunions.ListerAbsencesAnnoncees();
+        Assert.Equal(2, annoncees.Count);
+        Refuse(() => Pour(Role.Tresorier).Reunions.AccepterAbsence(annoncees[0].Id));
+        Avis();
+        Pour(Role.Secretaire).Reunions.AccepterAbsence(annoncees.Single(a => a.MembreId == awa.Id).Id);
+        var presence = _s.Reunions.ListerPresences(janvier).Single(p => p.MembreId == awa.Id);
+        Assert.Equal((StatutPresence.Excuse, "Voyage à Labé"), (presence.Statut, presence.Motif));
+        Refuse(() => DemandesMembres.AnnulerAbsence(_bd, jeton, janvier, () => _maintenant)); // déjà acceptée
+        Pour(Role.Secretaire).Reunions.RefuserAbsence(annoncees.Single(a => a.MembreId == binta.Id).Id, "Prévenez-nous plus tôt");
+        Assert.Null(_s.Reunions.ListerPresences(janvier).Single(p => p.MembreId == binta.Id).Statut);
+        Assert.Equal(2, Avis().Count);
+        Assert.Empty(_s.Reunions.ListerAbsencesAnnoncees());
+    }
+
+    [Fact]
+    public void Le_secretaire_applique_les_corrections_demandees_par_le_membre()
+    {
+        var awa = Inscrire("Awa", new(2026, 1, 1));
+        var jeton = Connecte(awa);
+        var actuelles = EspaceMembre.Lire(_bd, jeton, () => _maintenant)!.Coordonnees!;
+        Refuse(() => DemandesMembres.DemanderCorrection(_bd, jeton, actuelles, () => _maintenant)); // rien n'a changé
+        Refuse(() => DemandesMembres.DemanderCorrection(_bd, jeton, actuelles with { Telephone = "12" }, () => _maintenant));
+        DemandesMembres.DemanderCorrection(_bd, jeton, actuelles with { Telephone = "+33 6 12 34 56 78", Pays = "France", Langue = "en" }, () => _maintenant);
+        DemandesMembres.DemanderCorrection(_bd, jeton, actuelles with { Telephone = "+33 6 12 34 56 79", Pays = "France" }, () => _maintenant); // remplace la première
+        var demande = Pour(Role.Secretaire).Membres.ListerCorrections().Single();
+        Assert.Equal("+33 6 12 34 56 79", demande.Nouvelles.Telephone);
+        Assert.Equal(StatutDemande.EnAttente, EspaceMembre.Lire(_bd, jeton, () => _maintenant)!.Correction!.Statut);
+        Refuse(() => Pour(Role.Tresorier).Membres.AccepterCorrection(demande.Id));
+        Pour(Role.Secretaire).Membres.AccepterCorrection(demande.Id);
+        var fiche = _s.Membres.Lister(false).Single();
+        Assert.Equal(("+33 6 12 34 56 79", "France", "Kipé"), (fiche.Telephone, fiche.Pays, fiche.Quartier));
+        Assert.Empty(_s.Membres.ListerCorrections());
+    }
+
+    [Fact]
+    public void Le_membre_voit_ses_appareils_et_peut_se_deconnecter_partout()
+    {
+        var awa = Inscrire("Awa", new(2026, 1, 1));
+        var telephone = Connecte(awa);
+        var ordinateur = ComptesMembres.Connecter(_bd, awa.Code, "secret-Awa", () => _maintenant, "Windows, Edge");
+        var appareils = DemandesMembres.ListerAppareils(_bd, telephone, () => _maintenant);
+        Assert.Equal(2, appareils.Count);
+        Assert.True(appareils.Single(a => a.Appareil == "iPhone, Safari").CeluiCi);
+        DemandesMembres.DeconnecterAppareil(_bd, telephone, appareils.Single(a => a.Appareil == "Windows, Edge").Id, () => _maintenant);
+        Assert.Null(EspaceMembre.Lire(_bd, ordinateur, () => _maintenant));
+        var lien = _s.Membres.CreerLien(awa.Id);
+        DemandesMembres.DeconnecterPartout(_bd, telephone, () => _maintenant);
+        Assert.Null(EspaceMembre.Lire(_bd, telephone, () => _maintenant));
+        Assert.Null(EspaceMembre.Lire(_bd, lien, () => _maintenant)); // le lien personnel est fermé aussi
+        // Sans mot de passe, impossible de se fermer la porte.
+        var binta = Inscrire("Binta", new(2026, 1, 1), nom: "Barry");
+        Refuse(() => DemandesMembres.DeconnecterPartout(_bd, _s.Membres.CreerLien(binta.Id), () => _maintenant));
+    }
+
+    [Fact]
+    public void Releve_agenda_proces_verbaux_et_notifications_des_membres()
+    {
+        var awa = Inscrire("Awa", new(2026, 1, 1));
+        var jeton = Connecte(awa);
+        _s.Cotisations.VerserPeriode(awa.Id, new(2026, 1, 1), new(2026, 6, 1), new(2026, 6, 10), "Comptant");
+        Assert.StartsWith("%PDF", Encoding.ASCII.GetString(DemandesMembres.Releve(_bd, jeton, 2026, () => _maintenant)[..4]));
+        var ics = DemandesMembres.Agenda(_bd, jeton, () => _maintenant);
+        Assert.Contains("BEGIN:VCALENDAR", ics);
+        Assert.Contains("DTSTART:20270103T083000Z", ics);
+        Assert.Equal(12, ics.Split("BEGIN:VEVENT").Length - 1);
+        Assert.True(ics.Split("\r\n").All(l => Encoding.UTF8.GetByteCount(l) <= 75));
+        var novembre = Reunion(11);
+        var point = _s.Reunions.AjouterPoint(novembre.Id, "Forage", 20);
+        _s.Reunions.ModifierPoint(_s.Reunions.ListerPoints(novembre.Id).Single() with { Decision = "Réparer le forage", Responsable = "Awa" });
+        Refuse(() => DemandesMembres.ProcesVerbal(_bd, jeton, novembre.Id, () => _maintenant)); // pas encore terminée
+        _s.Reunions.Terminer(novembre.Id);
+        Assert.StartsWith("%PDF", Encoding.ASCII.GetString(DemandesMembres.ProcesVerbal(_bd, jeton, novembre.Id, () => _maintenant)[..4]));
+        var passee = EspaceMembre.Lire(_bd, jeton, () => _maintenant)!.ReunionsPassees!.First(r => r.Id == novembre.Id);
+        Assert.Equal("Réparer le forage", passee.Decisions.Single().Decision);
+        Avis();
+        _s.Admins.PublierAnnonce("Réunion chez Awa", "", null);
+        var prochaine = _s.Reunions.LireProchaine();
+        _s.Reunions.OuvrirVote(_s.Reunions.AjouterPoint(prochaine.Id, "Fête de fin d'année", 10), "");
+        var avis = Avis();
+        Assert.Equal(2, avis.Count);
+        Assert.All(avis, a => Assert.Null(a.MembreId)); // pour tous les membres
+        Assert.Empty(Avis()); // envoyés une seule fois
+    }
 }

@@ -24,8 +24,16 @@ const MODELES = {
     en: v => `Hello ${v.nom},\n\nWe have not seen you at the last meetings. We hope all is well and would be happy to see you again.\n\n${v.groupe}`
   },
   lien: {
-    fr: v => `Bonjour ${v.nom},\n\nVoici votre page personnelle (${v.groupe}). Vous y verrez vos cotisations, vos présences, les annonces et les collectes :\n${v.lien}\n\nCe lien est personnel, ne le partagez pas.`,
-    en: v => `Hello ${v.nom},\n\nHere is your personal page (${v.groupe}). You will find your contributions, your attendance, announcements and collections:\n${v.lien}\n\nThis link is personal, please do not share it.`
+    fr: v => `Bonjour ${v.nom},\n\nVoici votre espace personnel (${v.groupe}). Vous y verrez vos cotisations, vos présences, les annonces et les collectes :\n${v.lien}\n\nOuvrez-le, puis créez votre mot de passe : vous pourrez ensuite vous connecter depuis n'importe quel téléphone avec votre identifiant ${v.code}.\n\nCe lien est personnel, ne le partagez pas.`,
+    en: v => `Hello ${v.nom},\n\nHere is your personal space (${v.groupe}). You will find your contributions, your attendance, announcements and collections:\n${v.lien}\n\nOpen it, then create your password: you will then be able to sign in from any phone with your ID ${v.code}.\n\nThis link is personal, please do not share it.`
+  },
+  inscription: {
+    fr: v => `Bonjour${v.nom ? ' ' + v.nom : ''},\n\nVous êtes invité(e) à vous inscrire à ${v.groupe}. Remplissez votre fiche (avec le nom de votre père et, si vous voulez, votre photo) et choisissez votre mot de passe :\n${v.lien}\n\nVotre identifiant vous sera donné tout de suite. Le lien sert une seule fois, pendant 30 jours.`,
+    en: v => `Hello${v.nom ? ' ' + v.nom : ''},\n\nYou are invited to join ${v.groupe}. Fill in your details (including your father's name and, if you wish, your photo) and choose your password:\n${v.lien}\n\nYou will get your member ID straight away. The link works once, for 30 days.`
+  },
+  motDePasse: {
+    fr: v => `Bonjour ${v.nom},\n\nVoici votre nouveau mot de passe provisoire pour votre espace ${v.groupe} :\n\nIdentifiant : ${v.code}\nMot de passe : ${v.motDePasse}\n\nConnectez-vous ici, puis choisissez votre propre mot de passe :\n${v.lien}`,
+    en: v => `Hello ${v.nom},\n\nHere is your new temporary password for your ${v.groupe} space:\n\nID: ${v.code}\nPassword: ${v.motDePasse}\n\nSign in here, then choose your own password:\n${v.lien}`
   },
   collecte: {
     fr: v => `Bonjour ${v.nom},\n\n${v.groupe} organise une collecte : ${v.titre}.${v.motif ? `\n${v.motif}` : ''}\n\n${v.demande ? `Montant demandé à chaque membre : ${v.demande}.` : 'Chacun donne ce qu\'il peut.'}${v.donne ? ` Vous avez déjà donné ${v.donne}, merci.` : ''}${v.echeance ? `\nDate limite : ${v.echeance}.` : ''}\n\nMerci pour votre soutien.`,

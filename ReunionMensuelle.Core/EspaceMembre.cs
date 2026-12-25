@@ -9,7 +9,10 @@ public sealed record PageMembre(
     DateOnly ProchaineReunion, string Lieu, List<string> OrdreDuJour,
     List<LigneCotisation> Compte, List<VersementMembre> Versements, List<PresenceHistorique> Presences,
     List<VoteMembre> Votes, List<Amende> Amendes, List<Pret> Prets, List<DocumentGroupe> Documents,
-    List<Annonce> Annonces, List<CollecteMembre> Collectes, List<Mandat> Bureau, string Langue);
+    List<Annonce> Annonces, List<CollecteMembre> Collectes, List<Mandat> Bureau, string Langue,
+    string NomPere = "", string Photo = "", bool ACompte = false, bool MotDePasseProvisoire = false, bool Connecte = false,
+    Coordonnees? Coordonnees = null, string NumeroPaiement = "", List<PaiementDeclare>? PaiementsDeclares = null, CorrectionDemandee? Correction = null,
+    List<ReunionAVenir>? ReunionsAVenir = null, List<ReunionPassee>? ReunionsPassees = null, DateOnly? DateInscription = null);
 
 /// <summary>Une collecte ouverte, vue par un membre : ce qui est demandé et ce qu'il a déjà donné.</summary>
 public sealed record CollecteMembre(long Id, string Titre, string Motif, DateOnly Date, DateOnly? Echeance, decimal Demande, decimal Donne);
@@ -29,7 +32,7 @@ public static class EspaceMembre
     /// <summary>La page du membre à qui appartient ce code, ou null si le code est inconnu ou fermé.</summary>
     public static PageMembre? Lire(BaseDeDonnees bd, string jeton, Func<DateTime> maintenant)
     {
-        var id = MembreDuLien(bd, jeton);
+        var id = MembreDuLien(bd, jeton, maintenant);
         if (id == 0) return null;
         // Un rôle sans droit d'écriture sur l'argent suffit : ici, on ne fait que lire.
         var s = Services.SurPlace(bd, new Administrateur(0, "", "Page personnelle", Role.Secretaire, true), maintenant);
@@ -51,13 +54,43 @@ public static class EspaceMembre
             CaisseService.LireCollectes(bd, "WHERE c.cloturee = 0 AND c.annulee = 0").Select(k => (k, CaisseService.LignesCollecte(bd, k).FirstOrDefault(l => l.MembreId == id)))
                 .Where(x => x.Item2 is not null).Select(x => new CollecteMembre(x.k.Id, x.k.Titre, x.k.Motif, x.k.Date, x.k.Echeance, x.Item2!.Attendu, x.Item2.Donne)).ToList(),
             s.Admins.ListerMandats().Where(x => x.EnCours).ToList(),
-            m.Langue);
+            m.Langue, m.NomPere, Photos.EnAdresse(s.Membres.LirePhoto(id)), m.ACompte,
+            bd.Nombre("SELECT COUNT(*) FROM compte_membre WHERE membre_id = $m AND provisoire = 1", ("$m", id)) > 0,
+            ComptesMembres.EstSession(bd, jeton, maintenant),
+            new Coordonnees(m.Telephone, m.Courriel, m.Quartier, m.Commune, m.Pays, m.Langue, m.SansWhatsapp),
+            p.NumeroPaiement,
+            DemandesMembres.LirePaiements(bd, "WHERE d.membre_id = $m", ("$m", id)).Take(10).ToList(),
+            // La demande en attente, ou la dernière réponse si elle date de moins de 30 jours.
+            DemandesMembres.LireCorrections(bd, "WHERE d.membre_id = $m", ("$m", id)).OrderByDescending(x => x.Id)
+                .FirstOrDefault(x => x.Statut == StatutDemande.EnAttente || x.Quand > maintenant().AddDays(-30)),
+            ReunionsAVenir(bd, s, id, m, maintenant),
+            ReunionsPassees(s, m, maintenant),
+            m.DateInscription);
+    }
+
+    private static List<ReunionAVenir> ReunionsAVenir(BaseDeDonnees bd, Services s, long id, Membre m, Func<DateTime> maintenant)
+    {
+        var aujourdhui = DateOnly.FromDateTime(maintenant());
+        var absences = DemandesMembres.LireAbsences(bd, "WHERE a.membre_id = $m", ("$m", id)).ToDictionary(a => a.ReunionId);
+        return s.Reunions.ListerAnnee(aujourdhui.Year).Concat(s.Reunions.ListerAnnee(aujourdhui.Year + 1))
+            .Where(r => r.Statut == StatutReunion.Planifiee && r.Date >= aujourdhui).Take(3)
+            .Select(r => new ReunionAVenir(r.Id, r.Date, r.Lieu, absences.GetValueOrDefault(r.Id))).ToList();
+    }
+
+    /// <summary>Les 12 dernières réunions terminées, avec leurs décisions (procès-verbal téléchargeable).</summary>
+    private static List<ReunionPassee> ReunionsPassees(Services s, Membre m, Func<DateTime> maintenant)
+    {
+        var annee = DateOnly.FromDateTime(maintenant()).Year;
+        return s.Reunions.ListerAnnee(annee).Concat(s.Reunions.ListerAnnee(annee - 1))
+            .Where(r => r.Statut == StatutReunion.Terminee).OrderByDescending(r => r.Date).Take(12)
+            .Select(r => new ReunionPassee(r.Id, r.Date, r.Lieu, s.Reunions.ListerPoints(r.Id).Where(x => x.Decision != "")
+                .Select(x => new DecisionMembre(x.Titre, x.Decision, x.Responsable, x.Echeance, x.Fait)).ToList())).ToList();
     }
 
     /// <summary>Reçu d'un paiement de cotisation (tous les mois payés le même jour, de la même façon), pour le membre lui-même.</summary>
     public static byte[]? Recu(BaseDeDonnees bd, string jeton, long versementId, Func<DateTime> maintenant)
     {
-        var id = MembreDuLien(bd, jeton);
+        var id = MembreDuLien(bd, jeton, maintenant);
         if (id == 0) return null;
         var s = Services.SurPlace(bd, new Administrateur(0, "", "Page personnelle", Role.Verificateur, true), maintenant);
         var tous = s.Cotisations.ListerVersements(id).Where(v => !v.Annule).ToList();
@@ -69,13 +102,18 @@ public static class EspaceMembre
 
     /// <summary>Un document du groupe, pour un membre qui a un lien valable.</summary>
     public static PieceJointe? Document(BaseDeDonnees bd, string jeton, long id, Func<DateTime> maintenant) =>
-        MembreDuLien(bd, jeton) == 0 ? null
+        MembreDuLien(bd, jeton, maintenant) == 0 ? null
             : Services.SurPlace(bd, new Administrateur(0, "", "Page personnelle", Role.Secretaire, true), maintenant).Admins.LireDocument(id);
 
-    /// <summary>Le membre actif à qui appartient ce lien, ou 0.</summary>
-    private static long MembreDuLien(BaseDeDonnees bd, string jeton) => string.IsNullOrWhiteSpace(jeton) ? 0 : bd.Nombre(
-        "SELECT l.membre_id FROM lien_membre l JOIN membre m ON m.id = l.membre_id WHERE l.empreinte = $e AND m.date_depart IS NULL",
-        ("$e", Empreinte(jeton.Trim())));
+    /// <summary>Le membre actif à qui appartient ce lien secret ou cette session (identifiant et mot de passe), ou 0.</summary>
+    internal static long MembreDuLien(BaseDeDonnees bd, string jeton, Func<DateTime> maintenant)
+    {
+        if (string.IsNullOrWhiteSpace(jeton) || jeton.Length > 128) return 0;
+        var lien = bd.Nombre(
+            "SELECT l.membre_id FROM lien_membre l JOIN membre m ON m.id = l.membre_id WHERE l.empreinte = $e AND m.date_depart IS NULL",
+            ("$e", Empreinte(jeton.Trim())));
+        return lien != 0 ? lien : ComptesMembres.MembreDeSession(bd, jeton, maintenant);
+    }
 
     private static Contexte Contexte(BaseDeDonnees bd, string auteur, Func<DateTime> maintenant) =>
         new(bd, new Administrateur(0, "", auteur, Role.Secretaire, true), maintenant);
@@ -85,8 +123,8 @@ public static class EspaceMembre
     /// <summary>Enregistre (ou change) le vote d'un membre. Renvoie un message à lui montrer.</summary>
     public static string Voter(BaseDeDonnees bd, string jeton, long voteId, ChoixVote choix, Func<DateTime> maintenant)
     {
-        var membre = MembreDuLien(bd, jeton);
-        if (membre == 0) throw new ErreurMetier("Ce lien ne fonctionne plus. Demandez un nouveau lien au secrétaire.");
+        var membre = MembreDuLien(bd, jeton, maintenant);
+        if (membre == 0) throw new ErreurMetier("Ce lien ne fonctionne plus. Reconnectez-vous ou demandez un nouveau lien au secrétaire.");
         if (!Enum.IsDefined(choix)) throw new ErreurMetier("Choisissez pour, contre ou abstention.");
         var vote = ReunionService.LireVotes(bd, "WHERE v.id = $id", ("$id", voteId)).FirstOrDefault();
         if (vote is not { Ouvert: true }) throw new ErreurMetier("Ce vote est fermé.");
@@ -137,8 +175,8 @@ public static class EspaceMembre
     /// <summary>Note le membre présent s'il montre un code QR encore valable. Renvoie un message à lui montrer.</summary>
     public static string Emarger(BaseDeDonnees bd, string jeton, string code, Func<DateTime> maintenant)
     {
-        var membre = MembreDuLien(bd, jeton);
-        if (membre == 0) throw new ErreurMetier("Ouvrez d'abord votre lien personnel reçu sur WhatsApp, puis scannez à nouveau le code.");
+        var membre = MembreDuLien(bd, jeton, maintenant);
+        if (membre == 0) throw new ErreurMetier("Connectez-vous d'abord à votre espace (ou ouvrez votre lien personnel), puis scannez à nouveau le code.");
         var r = ReunionDuJour(bd, maintenant);
         var secret = bd.Lire("SELECT secret FROM emargement WHERE reunion_id = $r", l => l.GetString(0), ("$r", r.Id)).FirstOrDefault();
         var fenetre = Fenetre(maintenant);

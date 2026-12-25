@@ -32,6 +32,20 @@ public sealed class Langue
 
     private static readonly Dictionary<string, string> Dictionnaire = new()
     {
+        // Relevé de cotisations (version 6.2)
+        ["Relevé de cotisations {0}, {1}"] = "Contributions statement {0}, {1}",
+        ["Relevé de cotisations {0}"] = "Contributions statement {0}",
+        ["Membre : {0}, identifiant {1}"] = "Member: {0}, ID {1}",
+        ["Fils ou fille de {0}"] = "Son or daughter of {0}",
+        ["Membre depuis le {0}"] = "Member since {0}",
+        ["Cotisation mensuelle : {0}"] = "Monthly contribution: {0}",
+        ["Cotisations de l'année"] = "Contributions for the year",
+        ["Aucune cotisation suivie par le logiciel pour cette année."] = "No contributions tracked by the software for this year.",
+        ["Mois"] = "Month", ["Dû"] = "Due", ["Payé"] = "Paid", ["Reste"] = "Remaining", ["Mode"] = "Method", ["Date"] = "Date",
+        ["Total dû : {0}. Total payé : {1}. Reste à payer : {2}."] = "Total due: {0}. Total paid: {1}. Remaining: {2}.",
+        ["Versements reçus en {0}"] = "Payments received in {0}",
+        ["Aucun versement reçu cette année."] = "No payments received this year.",
+        ["Relevé établi le {0} par le logiciel du groupe, d'après les paiements enregistrés par le trésorier."] = "Statement issued on {0} by the group's software, based on payments recorded by the treasurer.",
         // Procès-verbal
         ["Procès-verbal, {0}, {1}"] = "Minutes, {0}, {1}",
         ["Procès-verbal de réunion"] = "Meeting minutes",

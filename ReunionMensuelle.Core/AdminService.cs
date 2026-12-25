@@ -150,7 +150,8 @@ internal static class ParametresEnBase
             v.TryGetValue("seuil_absences", out var s) ? int.Parse(s, CultureInfo.InvariantCulture) : d.SeuilAbsences,
             v.TryGetValue("premiere_utilisation", out var b) ? DepuisIso(b) : d.PremiereUtilisation,
             v.TryGetValue("amende_absence", out var aa) ? Montant.DepuisCents(long.Parse(aa, CultureInfo.InvariantCulture)) : 0,
-            v.TryGetValue("amende_retard", out var ar) ? Montant.DepuisCents(long.Parse(ar, CultureInfo.InvariantCulture)) : 0);
+            v.TryGetValue("amende_retard", out var ar) ? Montant.DepuisCents(long.Parse(ar, CultureInfo.InvariantCulture)) : 0,
+            v.GetValueOrDefault("numero_paiement", ""));
     }
 
     public static IEnumerable<Requete> Requetes(Parametres p)
@@ -159,6 +160,7 @@ internal static class ParametresEnBase
             throw new ErreurMetier("Le nom du groupe et la devise sont obligatoires.");
         if (p.SeuilAbsences is < 1 or > 24) throw new ErreurMetier("Le seuil d'absences doit être entre 1 et 24.");
         if (p.AmendeAbsence < 0 || p.AmendeRetard < 0) throw new ErreurMetier("Le montant d'une amende ne peut pas être négatif.");
+        if ((p.NumeroPaiement ?? "").Length > 120) throw new ErreurMetier("Le numéro de paiement est trop long.");
         if (p.PremiereUtilisation < Calendrier.Debut)
             throw new ErreurMetier($"La première utilisation ne peut pas être avant {Calendrier.PremiereAnnee}.");
         return new[]
@@ -167,7 +169,8 @@ internal static class ParametresEnBase
             ("seuil_absences", p.SeuilAbsences.ToString(CultureInfo.InvariantCulture)),
             ("premiere_utilisation", Iso(Calendrier.DebutMois(p.PremiereUtilisation))),
             ("amende_absence", Montant.EnCents(p.AmendeAbsence).ToString(CultureInfo.InvariantCulture)),
-            ("amende_retard", Montant.EnCents(p.AmendeRetard).ToString(CultureInfo.InvariantCulture))
+            ("amende_retard", Montant.EnCents(p.AmendeRetard).ToString(CultureInfo.InvariantCulture)),
+            ("numero_paiement", (p.NumeroPaiement ?? "").Trim())
         }.Select(v => new Requete(
             "INSERT INTO parametre (cle, valeur) VALUES ($c, $v) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur",
             ("$c", v.Item1), ("$v", v.Item2)));
@@ -178,6 +181,15 @@ internal static class ParametresEnBase
 public static class Comptes
 {
     private const int Iterations = 210_000;
+    internal const int IterationsActuelles = Iterations;
+
+    /// <summary>Compare un mot de passe à son empreinte, en temps constant.</summary>
+    internal static bool Verifier(string motDePasse, string sel, string empreinte, int iterations)
+    {
+        var attendue = Convert.FromBase64String(empreinte);
+        var obtenue = Rfc2898DeriveBytes.Pbkdf2(motDePasse, Convert.FromBase64String(sel), iterations, HashAlgorithmName.SHA512, attendue.Length);
+        return CryptographicOperations.FixedTimeEquals(attendue, obtenue);
+    }
     public const int LongueurMinimale = 10;
 
     public static bool AucunCompte(BaseDeDonnees bd) => bd.Nombre("SELECT COUNT(*) FROM administrateur") == 0;
@@ -245,10 +257,13 @@ public static class Comptes
         return provisoire;
     }
 
-    private static (string Sel, string Empreinte) Chiffrer(string motDePasse)
+    private static (string Sel, string Empreinte) Chiffrer(string motDePasse) => Chiffrer(motDePasse, LongueurMinimale);
+
+    /// <summary>Empreinte PBKDF2 d'un mot de passe (aussi pour les comptes des membres). Iterations : voir <see cref="IterationsActuelles"/>.</summary>
+    internal static (string Sel, string Empreinte) Chiffrer(string motDePasse, int longueurMinimale)
     {
-        if (motDePasse.Length < LongueurMinimale)
-            throw new ErreurMetier($"Le mot de passe doit contenir au moins {LongueurMinimale} caractères.");
+        if (motDePasse.Length < longueurMinimale)
+            throw new ErreurMetier($"Le mot de passe doit contenir au moins {longueurMinimale} caractères.");
         if (motDePasse.Length > 200) throw new ErreurMetier("Le mot de passe est trop long.");
         var sel = RandomNumberGenerator.GetBytes(16);
         var empreinte = Rfc2898DeriveBytes.Pbkdf2(motDePasse, sel, Iterations, HashAlgorithmName.SHA512, 32);

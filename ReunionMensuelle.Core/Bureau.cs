@@ -28,7 +28,8 @@ internal sealed partial class AdminService
         var id = c.Bd.Nombre("SELECT COALESCE(MAX(id), 0) + 1 FROM annonce");
         c.Executer("Annonce publiée", t, new Requete(
             "INSERT INTO annonce (id, date, titre, texte, jusquau, auteur) VALUES ($id, $d, $t, $x, $j, $a)",
-            ("$id", id), ("$d", Iso(c.Aujourdhui)), ("$t", t), ("$x", x), ("$j", jusquau is { } d ? Iso(d) : null), ("$a", c.Moi.NomComplet)));
+            ("$id", id), ("$d", Iso(c.Aujourdhui)), ("$t", t), ("$x", x), ("$j", jusquau is { } d ? Iso(d) : null), ("$a", c.Moi.NomComplet)),
+            Avis.Pour(null, $"Annonce : {t}", $"Announcement: {t}", c.Maintenant()));
         return id;
     }
 

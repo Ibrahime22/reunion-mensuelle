@@ -32,6 +32,25 @@ public interface IMembreService
     string LireBlocageSuppression(long id);
     /// <summary>Seulement pour une personne inscrite par erreur, sans aucun historique.</summary>
     [Reserve(Role.Secretaire)] void SupprimerInscription(long id);
+
+    // ---------- Version 6.1 ----------
+    /// <summary>Photo de profil (JPEG, PNG ou WebP), ou null.</summary>
+    byte[]? LirePhoto(long id);
+    [Reserve(Role.Secretaire)] void ChangerPhoto(long id, byte[] image);
+    [Reserve(Role.Secretaire)] void SupprimerPhoto(long id);
+    /// <summary>Donne un mot de passe provisoire au membre (oublié, ou pas de smartphone). Réservé au président.</summary>
+    [Reserve] string ReinitialiserMotDePasse(long id);
+    /// <summary>Crée un lien d'inscription à envoyer par WhatsApp ou SMS ; il sert une fois, pendant 30 jours.</summary>
+    [Reserve(Role.Secretaire)] Invitation Inviter(string nom, string telephone);
+    /// <summary>Inscriptions faites en ligne, en attente de validation.</summary>
+    List<Inscription> ListerInscriptions();
+    byte[]? LirePhotoInscription(long id);
+    [Reserve(Role.Secretaire)] Membre AccepterInscription(long id, decimal cotisation);
+    [Reserve(Role.Secretaire)] void RefuserInscription(long id, string motif);
+    /// <summary>Corrections de coordonnées demandées par les membres depuis leur espace.</summary>
+    List<CorrectionDemandee> ListerCorrections();
+    [Reserve(Role.Secretaire)] void AccepterCorrection(long id);
+    [Reserve(Role.Secretaire)] void RefuserCorrection(long id, string motif);
 }
 
 public interface IReunionService
@@ -64,6 +83,10 @@ public interface IReunionService
     /// <summary>Voix comptées à main levée dans la salle, ajoutées aux votes en ligne.</summary>
     [Reserve(Role.Secretaire)] void CompterSalle(long voteId, int pour, int contre, int abstention);
     [Reserve(Role.Secretaire)] void SupprimerVote(long voteId);
+    /// <summary>Absences annoncées d'avance par les membres, à accepter (absence excusée) ou refuser.</summary>
+    List<AbsenceAnnoncee> ListerAbsencesAnnoncees();
+    [Reserve(Role.Secretaire)] void AccepterAbsence(long id);
+    [Reserve(Role.Secretaire)] void RefuserAbsence(long id, string motif);
 }
 
 public interface ICotisationService
@@ -80,6 +103,11 @@ public interface ICotisationService
     [Reserve(Role.Tresorier)] void AnnulerVersement(long id);
     /// <summary>Comme VerserPeriode, avec la référence de la transaction (Orange Money…), refusée si elle est déjà utilisée.</summary>
     [Reserve(Role.Tresorier)] List<Versement> EncaisserPeriode(long membreId, DateOnly premierMois, DateOnly dernierMois, DateOnly date, string mode, string reference);
+    /// <summary>Paiements Orange Money ou Mobile Money déclarés par les membres, à confirmer.</summary>
+    List<PaiementDeclare> ListerPaiementsDeclares();
+    /// <summary>Encaisse le paiement déclaré (mêmes mois, même référence) ; le membre est prévenu.</summary>
+    [Reserve(Role.Tresorier)] List<Versement> ConfirmerPaiement(long id);
+    [Reserve(Role.Tresorier)] void RefuserPaiement(long id, string motif);
 }
 
 public interface ICaisseService
@@ -196,6 +224,8 @@ public sealed class Services(
     public ICaisseService Caisse { get; } = caisse;
     public IAdminService Admins { get; } = admins;
     public Administrateur Moi { get; } = moi;
+    /// <summary>Adresse du site, quand le logiciel est relié à un serveur (pour les liens envoyés aux membres).</summary>
+    public string? AdresseSite { get; init; }
     public DateOnly Aujourdhui => DateOnly.FromDateTime(maintenant());
 
     /// <summary>Services exécutés directement sur la base, avec contrôle du rôle à chaque appel.</summary>

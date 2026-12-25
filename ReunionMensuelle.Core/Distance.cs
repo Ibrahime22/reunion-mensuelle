@@ -13,7 +13,7 @@ namespace ReunionMensuelle.Core;
 public static class Protocole
 {
     /// <summary>À augmenter quand une interface change, pour refuser les logiciels trop anciens.</summary>
-    public const string Version = "7";
+    public const string Version = "8";
     public const string EnTeteVersion = "X-Reunion-Version";
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { IgnoreReadOnlyProperties = true };
 
@@ -56,7 +56,7 @@ public sealed class ServeurDistant : IDisposable
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Jeton);
         // Le serveur et les réunions sont à l'heure de Guinée (UTC).
         return new Services(Creer<IMembreService>(), Creer<IReunionService>(), Creer<ICotisationService>(),
-            Creer<ICaisseService>(), Creer<IAdminService>(), session.Admin, () => DateTime.UtcNow);
+            Creer<ICaisseService>(), Creer<IAdminService>(), session.Admin, () => DateTime.UtcNow) { AdresseSite = _http.BaseAddress!.ToString() };
     }
 
     public void Fermer()

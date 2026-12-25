@@ -18,7 +18,87 @@ public sealed class MembresVM : Page
         DepartCommande = Cmd(Depart);
         ReintegrerCommande = Cmd(() => { if (_selection is { } m) { Services.Membres.Reintegrer(m.Id); Recharger(m.Id); } });
         DossierCommande = Cmd(() => { if (_selection is { } m) Dialogue.OuvrirDossier(new DossierVM(Services, Dialogue, m, Parametres)); });
+        ChangerPhotoCommande = Cmd(ChangerPhoto);
+        RetirerPhotoCommande = Cmd(RetirerPhoto);
+        MotDePasseCommande = Cmd(DonnerMotDePasse);
+        InviterCommande = Cmd(Inviter);
+        AccepterCommande = Cmd<Inscription>(Accepter);
+        RefuserCommande = Cmd<Inscription>(Refuser);
+        AccepterDemandeCommande = Cmd<DemandeAffichee>(AccepterDemande);
+        RefuserDemandeCommande = Cmd<DemandeAffichee>(RefuserDemande);
     }
+
+    // ---------- Demandes envoyées par les membres depuis leur espace ----------
+
+    public ICommand AccepterDemandeCommande { get; }
+    public ICommand RefuserDemandeCommande { get; }
+    public IReadOnlyList<DemandeAffichee> Demandes { get; private set; } = [];
+    public bool ADemandes => Demandes.Count > 0;
+    public string TitreDemandes => Demandes.Count > 1 ? $"Demandes des membres ({Demandes.Count})" : "Demande d'un membre";
+    /// <summary>Motif écrit avant de cliquer sur « Refuser » : le membre le voit dans son espace.</summary>
+    public string MotifRefus { get; set; } = "";
+
+    private static string Periode(DateOnly de, DateOnly a) =>
+        de == a ? Calendrier.MoisAnnee(de.Year, de.Month) : $"{Calendrier.MoisAnnee(de.Year, de.Month)} à {Calendrier.MoisAnnee(a.Year, a.Month)}";
+
+    private void ChargerDemandes()
+    {
+        var dev = Parametres.Devise;
+        var liste = new List<DemandeAffichee>();
+        liste.AddRange(Services.Cotisations.ListerPaiementsDeclares().Select(p => new DemandeAffichee("Paiement", p.Id,
+            $"{p.NomComplet} ({p.Code}) : paiement de {Montant.Afficher(p.Montant, dev)} pour {Periode(p.PremierMois, p.DernierMois)}",
+            $"{p.Operateur}, référence {p.Reference}, payé le {Calendrier.DateLongue(p.Date)}. Vérifiez qu'il est bien arrivé avant de confirmer.",
+            "Confirmer le paiement", ARole(Role.Tresorier))));
+        liste.AddRange(Services.Reunions.ListerAbsencesAnnoncees().Select(a => new DemandeAffichee("Absence", a.Id,
+            $"{a.NomComplet} ({a.Code}) : absent à la réunion du {Calendrier.DateLongue(a.DateReunion)}", $"Raison : {a.Motif}", "Excuser l'absence", ARole(Role.Secretaire))));
+        liste.AddRange(Services.Membres.ListerCorrections().Select(c =>
+        {
+            var m = _tous.FirstOrDefault(x => x.Id == c.MembreId);
+            var n = c.Nouvelles;
+            var changements = new[] { ("Téléphone", m?.Telephone, n.Telephone), ("Courriel", m?.Courriel, n.Courriel), ("Quartier", m?.Quartier, n.Quartier),
+                ("Commune", m?.Commune, n.Commune), ("Pays", m?.Pays, n.Pays) }.Where(x => (x.Item2 ?? "") != x.Item3).Select(x => $"{x.Item1} : {x.Item2} → {x.Item3}");
+            return new DemandeAffichee("Correction", c.Id, $"{c.NomComplet} ({c.Code}) : correction de ses coordonnées",
+                string.Join(" ; ", changements.DefaultIfEmpty("Langue ou WhatsApp")), "Mettre la fiche à jour", ARole(Role.Secretaire));
+        }));
+        Demandes = liste;
+        Notifier(nameof(Demandes)); Notifier(nameof(ADemandes)); Notifier(nameof(TitreDemandes));
+    }
+
+    private void AccepterDemande(DemandeAffichee d)
+    {
+        switch (d.Genre)
+        {
+            case "Paiement":
+                if (!Dialogue.Confirmer($"{d.Titre}\n\n{d.Detail}\n\nConfirmer ce paiement ? Les versements et le reçu seront enregistrés.")) return;
+                Services.Cotisations.ConfirmerPaiement(d.Id);
+                break;
+            case "Absence": Services.Reunions.AccepterAbsence(d.Id); break;
+            default: Services.Membres.AccepterCorrection(d.Id); break;
+        }
+        Recharger(_selection?.Id);
+    }
+
+    private void RefuserDemande(DemandeAffichee d)
+    {
+        if (string.IsNullOrWhiteSpace(MotifRefus)) { Dialogue.Erreur("Écrivez d'abord le motif du refus, en haut du bloc : le membre le verra dans son espace."); return; }
+        if (!Dialogue.Confirmer($"Refuser cette demande ?\n\n{d.Titre}\nMotif : {MotifRefus.Trim()}")) return;
+        switch (d.Genre)
+        {
+            case "Paiement": Services.Cotisations.RefuserPaiement(d.Id, MotifRefus.Trim()); break;
+            case "Absence": Services.Reunions.RefuserAbsence(d.Id, MotifRefus.Trim()); break;
+            default: Services.Membres.RefuserCorrection(d.Id, MotifRefus.Trim()); break;
+        }
+        MotifRefus = "";
+        Notifier(nameof(MotifRefus));
+        Recharger(_selection?.Id);
+    }
+
+    public ICommand ChangerPhotoCommande { get; }
+    public ICommand RetirerPhotoCommande { get; }
+    public ICommand MotDePasseCommande { get; }
+    public ICommand InviterCommande { get; }
+    public ICommand AccepterCommande { get; }
+    public ICommand RefuserCommande { get; }
 
     public override string Titre => "Membres";
     public override bool PeutEcrire => ARole(Role.Secretaire);
@@ -83,12 +163,46 @@ public sealed class MembresVM : Page
     public DateTime? DateInscription { get; set; }
     public string Cotisation { get; set; } = "";
     public string LibelleCotisation => $"Cotisation mensuelle ({Parametres.Devise})";
+    public string NomPere { get; set; } = "";
+    public string LibelleNomPere => _selection is null ? "Nom du père" : "Nom du père (conseillé)";
+
+    // ---------- Photo et compte (version 6.1) ----------
+
+    /// <summary>Photo du membre choisi (WPF affiche directement les octets d'une image).</summary>
+    public byte[]? Photo { get; private set; }
+    public bool APhoto => Photo is not null;
+    public bool PeutChangerPhoto => PeutEcrire && ASelection;
+    public bool PeutRetirerPhoto => PeutChangerPhoto && APhoto;
+    public string EtatCompte => _selection switch
+    {
+        null => "",
+        { EstActif: false } => "",
+        { ACompte: true } => $"Compte activé : il se connecte à son espace avec l'identifiant {_selection.Code} et son mot de passe.",
+        _ => "Compte pas encore activé : envoyez-lui son lien personnel depuis le site, ou donnez-lui un mot de passe provisoire."
+    };
+    /// <summary>Seul le président donne un mot de passe provisoire (oublié, ou membre sans smartphone).</summary>
+    public bool PeutDonnerMotDePasse => Services.Moi.Role == Role.President && _selection is { EstActif: true };
+
+    // ---------- Inscriptions en ligne ----------
+
+    public IReadOnlyList<Inscription> Inscriptions { get; private set; } = [];
+    public bool AInscriptions => Inscriptions.Count > 0;
+    public string TitreInscriptions => Inscriptions.Count > 1 ? $"Inscriptions à valider ({Inscriptions.Count})" : "Inscription à valider";
+    public string CotisationInscription { get; set; } = "";
+    /// <summary>Le lien d'inscription n'a de sens qu'avec un serveur joignable par les téléphones.</summary>
+    public bool PeutInviter => PeutEcrire && Services.AdresseSite is not null;
+    public string NomInvite { get; set; } = "";
+    public string TelephoneInvite { get; set; } = "";
 
     protected override void Charger() => Recharger(_selection?.Id);
 
     private void Recharger(long? idSelection)
     {
         _tous = Services.Membres.Lister(AvecAnciens);
+        Inscriptions = PeutEcrire ? Services.Membres.ListerInscriptions() : [];
+        if (Inscriptions.Count > 0 && CotisationInscription == "")
+            CotisationInscription = Montant.Nombre(_tous.Where(m => m.EstActif).GroupBy(m => m.CotisationMensuelle).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key ?? 0);
+        ChargerDemandes();
         _selection = _tous.FirstOrDefault(m => m.Id == idSelection);
         Filtrer();
         if (_selection is null) Nouveau(); else Remplir(_selection);
@@ -97,7 +211,7 @@ public sealed class MembresVM : Page
     private void Filtrer()
     {
         Liste = _tous.Where(m => Texte.Contient(
-            $"{m.Code} {m.NomComplet} {m.Telephone} {Texte.Chiffres(m.Telephone)} {m.Quartier} {m.Commune} {m.Pays}", Recherche)).ToList();
+            $"{m.Code} {m.NomComplet} {m.NomPere} {m.Telephone} {Texte.Chiffres(m.Telephone)} {m.Quartier} {m.Commune} {m.Pays}", Recherche)).ToList();
         Notifier(nameof(Liste));
         Notifier(nameof(Compte));
         Notifier(nameof(Selection));
@@ -114,7 +228,8 @@ public sealed class MembresVM : Page
     private void Remplir(Membre m)
     {
         (Prenom, Nom, Telephone, Courriel, SansWhatsapp) = (m.Prenom, m.Nom, m.Telephone, m.Courriel, m.SansWhatsapp);
-        (Quartier, Commune, Pays) = (m.Quartier, m.Commune, m.Pays);
+        (Quartier, Commune, Pays, NomPere) = (m.Quartier, m.Commune, m.Pays, m.NomPere);
+        Photo = m.Id != 0 && m.APhoto ? Services.Membres.LirePhoto(m.Id) : null;
         IndexLangue = m.Langue == "en" ? 1 : 0;
         DateInscription = EnDateTime(m.DateInscription);
         Cotisation = Montant.Nombre(m.CotisationMensuelle);
@@ -127,10 +242,12 @@ public sealed class MembresVM : Page
         var membre = new Membre
         {
             Id = _selection?.Id ?? 0, Prenom = Prenom, Nom = Nom, Telephone = Telephone, Courriel = Courriel, SansWhatsapp = SansWhatsapp, Langue = IndexLangue == 1 ? "en" : "fr",
-            Quartier = Quartier, Commune = Commune, Pays = Pays,
+            Quartier = Quartier, Commune = Commune, Pays = Pays, NomPere = NomPere,
             DateInscription = EnDate(DateInscription),
             CotisationMensuelle = LireCotisation()
         };
+        if (nouveau && string.IsNullOrWhiteSpace(NomPere))
+            throw new ErreurMetier("Écrivez le nom du père : il distingue deux membres qui portent le même nom.");
         if (nouveau && Services.Membres.Doublons(0, Prenom, Nom, Telephone) is { Count: > 0 } doublons
             && !Dialogue.Confirmer("Un membre semble déjà inscrit avec ce nom ou ce numéro :\n\n"
                 + string.Join("\n", doublons.Take(5).Select(d => $"{d.Code}  {d.NomComplet}, {d.Telephone}" + (d.EstActif ? "" : " (ancien membre)")))
@@ -151,6 +268,61 @@ public sealed class MembresVM : Page
         Services.Membres.ModifierCotisation(m.Id, LireCotisation());
         Recharger(m.Id);
         Dialogue.Information($"La cotisation de {m.NomComplet} est enregistrée. Le nouveau montant vaut à partir du mois en cours.");
+    }
+
+    private void ChangerPhoto()
+    {
+        if (_selection is not { } m || Dialogue.ChoisirPhoto() is not { } image) return;
+        Services.Membres.ChangerPhoto(m.Id, image);
+        Recharger(m.Id);
+    }
+
+    private void RetirerPhoto()
+    {
+        if (_selection is not { } m || !Dialogue.Confirmer($"Retirer la photo de {m.NomComplet} ?")) return;
+        Services.Membres.SupprimerPhoto(m.Id);
+        Recharger(m.Id);
+    }
+
+    private void DonnerMotDePasse()
+    {
+        if (_selection is not { } m) return;
+        if (!Dialogue.Confirmer($"Donner un mot de passe provisoire à {m.NomComplet} ?\n\nSes téléphones déjà connectés seront déconnectés ; il choisira ensuite son propre mot de passe.")) return;
+        var motDePasse = Services.Membres.ReinitialiserMotDePasse(m.Id);
+        var lien = Services.AdresseSite is { } site ? site + "membre.html" : "";
+        Dialogue.Copier(Rappels.MotDePasse(Parametres, m, motDePasse, lien));
+        Recharger(m.Id);
+        Dialogue.Information($"Mot de passe provisoire de {m.NomComplet} :\n\nIdentifiant : {m.Code}\nMot de passe : {motDePasse}\n\nLe message est copié : collez-le dans WhatsApp ou un SMS. Il ne sera plus affiché.");
+    }
+
+    private void Inviter()
+    {
+        var invitation = Services.Membres.Inviter(NomInvite, TelephoneInvite);
+        var lien = $"{Services.AdresseSite}membre.html#i={invitation.Lien}";
+        var message = Rappels.InscriptionEnLigne(Parametres, invitation.Nom, lien);
+        Dialogue.Copier(message);
+        (NomInvite, TelephoneInvite) = ("", "");
+        Notifier(nameof(NomInvite)); Notifier(nameof(TelephoneInvite));
+        if (Texte.NumeroInternational(invitation.Telephone, "Guinée") is not null)
+            Dialogue.OuvrirLien(Rappels.LienWhatsApp(invitation.Telephone, "Guinée", message));
+        Dialogue.Information($"Lien d'inscription créé, valable jusqu'au {Calendrier.DateCourte(invitation.Expire)} pour une seule inscription.\n\nLe message est copié : collez-le dans WhatsApp ou un SMS s'il ne s'est pas ouvert.");
+    }
+
+    private void Accepter(Inscription i)
+    {
+        var doublons = Services.Membres.Doublons(0, i.Prenom, i.Nom, i.Telephone);
+        if (!Dialogue.Confirmer($"Accepter l'inscription de {i.NomComplet} (fils ou fille de {i.NomPere}) ?\n\nIdentifiant : {i.Code}\nCotisation mensuelle : {CotisationInscription} {Parametres.Devise}"
+            + (doublons.Count > 0 ? $"\n\nAttention, même nom qu'un membre déjà inscrit : {string.Join(", ", doublons.Take(3).Select(d => $"{d.Code} {d.NomComplet}"))}." : ""))) return;
+        var m = Services.Membres.AccepterInscription(i.Id, string.IsNullOrWhiteSpace(CotisationInscription) ? 0 : Montant.Lire(CotisationInscription));
+        Recharger(m.Id);
+        Dialogue.Information($"{m.NomComplet} est membre, avec l'identifiant {m.Code}. Il peut se connecter tout de suite avec le mot de passe qu'il a choisi.");
+    }
+
+    private void Refuser(Inscription i)
+    {
+        if (!Dialogue.Confirmer($"Refuser l'inscription de {i.NomComplet} ?\n\nSon identifiant et son mot de passe ne fonctionneront pas.")) return;
+        Services.Membres.RefuserInscription(i.Id, "");
+        Recharger(_selection?.Id);
     }
 
     private void Depart()
@@ -335,3 +507,6 @@ public sealed record LignePret(Pret P, string Devise)
     public string Etat => P.Annule ? "Annulé" : P.Reste == 0 ? "Remboursé" : "En cours";
     public bool EnCours => !P.Annule && P.Reste > 0;
 }
+
+/// <summary>Une demande d'un membre telle qu'affichée : paiement déclaré, absence annoncée ou correction de coordonnées.</summary>
+public sealed record DemandeAffichee(string Genre, long Id, string Titre, string Detail, string BoutonAccepter, bool PeutRepondre);

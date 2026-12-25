@@ -9,6 +9,86 @@
         </DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="Votre rôle permet de modifier seulement la cotisation des membres." Style="{StaticResource Aide}"
                    Margin="0,-8,0,12" Visibility="{Binding LectureSeule, Converter={StaticResource Visible}}" />
+        <!-- Inscriptions faites en ligne par les personnes elles-mêmes, à valider -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource Bloc}" Margin="0,0,0,16" BorderBrush="{StaticResource Orange}"
+                Visibility="{Binding AInscriptions, Converter={StaticResource Visible}}">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <TextBlock Text="{Binding LibelleCotisation}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource EncreDouce}" />
+                        <TextBox Text="{Binding CotisationInscription, UpdateSourceTrigger=PropertyChanged}" Width="120" AutomationProperties.Name="Cotisation des nouveaux membres" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding TitreInscriptions}" Style="{StaticResource TitreBloc}" Margin="0" />
+                </DockPanel>
+                <TextBlock Text="Ces personnes se sont inscrites avec le lien reçu sur leur téléphone. Vérifiez qu'elles font bien partie du groupe avant d'accepter."
+                           Style="{StaticResource Aide}" Margin="0,0,0,8" />
+                <ItemsControl ItemsSource="{Binding Inscriptions}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,6">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Content="Accepter" Style="{StaticResource BoutonPrincipal}" Margin="0,0,8,0"
+                                            Command="{Binding DataContext.AccepterCommande, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                    <Button Content="Refuser"
+                                            Command="{Binding DataContext.RefuserCommande, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding NomComplet}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding NomPere, StringFormat='Fils ou fille de {0}'}" Style="{StaticResource Aide}" />
+                                    <TextBlock Style="{StaticResource Aide}">
+                                        <Run Text="{Binding Code, Mode=OneWay}" />, <Run Text="{Binding Telephone, Mode=OneWay}" />, <Run Text="{Binding Quartier, Mode=OneWay}" />, <Run Text="{Binding Commune, Mode=OneWay}" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+        <!-- Demandes des membres : paiements Orange Money à confirmer, absences annoncées, corrections de coordonnées -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource Bloc}" Margin="0,0,0,16" BorderBrush="{StaticResource Orange}"
+                Visibility="{Binding ADemandes, Converter={StaticResource Visible}}">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <TextBlock Text="Motif en cas de refus" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource EncreDouce}" />
+                        <TextBox Text="{Binding MotifRefus, UpdateSourceTrigger=PropertyChanged}" Width="240" MaxLength="200" AutomationProperties.Name="Motif du refus" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding TitreDemandes}" Style="{StaticResource TitreBloc}" Margin="0" />
+                </DockPanel>
+                <TextBlock Text="Envoyées par les membres depuis leur espace. Ils voient votre réponse et reçoivent une notification s'ils les ont activées."
+                           Style="{StaticResource Aide}" Margin="0,0,0,8" />
+                <ItemsControl ItemsSource="{Binding Demandes}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,6">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" IsEnabled="{Binding PeutRepondre}">
+                                    <Button Content="{Binding BoutonAccepter}" Style="{StaticResource BoutonPrincipal}" Margin="0,0,8,0"
+                                            Command="{Binding DataContext.AccepterDemandeCommande, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                    <Button Content="Refuser"
+                                            Command="{Binding DataContext.RefuserDemandeCommande, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Titre}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Aide}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+        <!-- Lien d'inscription à envoyer par téléphone (seulement relié à un serveur) -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource Bloc}" Margin="0,0,0,16" Visibility="{Binding PeutInviter, Converter={StaticResource Visible}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Inviter à s'inscrire" Command="{Binding InviterCommande}" Margin="12,0,0,0" />
+                <TextBlock Text="Inviter quelqu'un" Style="{StaticResource TitreBloc}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <TextBlock Text="Nom (facultatif)" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource EncreDouce}" />
+                <TextBox Text="{Binding NomInvite, UpdateSourceTrigger=PropertyChanged}" Width="180" AutomationProperties.Name="Nom de la personne invitée" />
+                <TextBlock Text="Téléphone" VerticalAlignment="Center" Margin="16,0,8,0" Foreground="{StaticResource EncreDouce}" />
+                <TextBox Text="{Binding TelephoneInvite, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Téléphone de la personne invitée" />
+            </DockPanel>
+        </Border>
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition />
@@ -41,8 +121,21 @@
             <Border Grid.Column="2" Style="{StaticResource Bloc}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="0,0,6,0">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10" Visibility="{Binding ASelection, Converter={StaticResource Visible}}">
+                            <Border Width="88" Height="88" CornerRadius="44" Background="{StaticResource AccentPale}" ClipToBounds="True">
+                                <Image Source="{Binding Photo}" Stretch="UniformToFill" AutomationProperties.Name="Photo du membre" />
+                            </Border>
+                            <StackPanel VerticalAlignment="Center" Margin="12,0,0,0">
+                                <Button Content="Changer la photo" Command="{Binding ChangerPhotoCommande}" IsEnabled="{Binding PeutChangerPhoto}" />
+                                <Button Content="Retirer la photo" Command="{Binding RetirerPhotoCommande}" Margin="0,6,0,0"
+                                        Visibility="{Binding PeutRetirerPhoto, Converter={StaticResource Visible}}" />
+                            </StackPanel>
+                        </StackPanel>
                         <TextBlock Text="{Binding TitreFiche}" Style="{StaticResource TitreBloc}" Margin="0,0,0,2" />
                         <TextBlock Text="{Binding CodeFiche}" Style="{StaticResource Aide}" />
+                        <TextBlock Text="{Binding EtatCompte}" Style="{StaticResource Aide}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        <Button Content="Donner un mot de passe provisoire" Command="{Binding MotDePasseCommande}" Margin="0,8,0,0"
+                                Visibility="{Binding PeutDonnerMotDePasse, Converter={StaticResource Visible}}" />
                         <TextBlock Text="{Binding InfoDepart}" Foreground="{StaticResource Orange}" TextWrapping="Wrap"
                                    Visibility="{Binding PeutRevenir, Converter={StaticResource Visible}}" />
                         <Button Content="Voir le dossier complet" Command="{Binding DossierCommande}" Margin="0,10,0,0"
@@ -52,6 +145,8 @@
                             <TextBox Text="{Binding Nom, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom" />
                             <TextBlock Text="Prénom" Style="{StaticResource Etiquette}" />
                             <TextBox Text="{Binding Prenom, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Prénom" />
+                            <TextBlock Text="{Binding LibelleNomPere}" Style="{StaticResource Etiquette}" />
+                            <TextBox Text="{Binding NomPere, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom du père" MaxLength="120" />
                             <TextBlock Text="Numéro de téléphone" Style="{StaticResource Etiquette}" />
                             <TextBox Text="{Binding Telephone, UpdateSourceTrigger=PropertyChanged}"
                                      AutomationProperties.Name="Numéro de téléphone" />

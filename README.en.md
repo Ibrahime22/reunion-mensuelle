@@ -19,7 +19,15 @@ Complete software for an association that meets every month: members, meetings, 
 **Members**
 - Registration with a unique ID (initial of the last name + 5 digits), per-member dues, duplicate warning
 - Full record: payments, attendance, fines, loans; message language (French or English)
-- Personal read-only page for each member, opened through a secret link
+- Self-registration through a link sent by WhatsApp or SMS, approved by the committee; profile photo and father's name
+- An account for each member (member ID + password they choose), temporary password issued by the president
+
+**Member space (phone)**
+- Home, Dues, Meetings, Documents and Profile tabs; installable on the home screen
+- Orange Money / Mobile Money payment declared by the member, confirmed by the treasurer, automatic receipt
+- Absence notice in advance, contact-detail corrections approved by the secretary
+- Yearly statement (PDF), minutes and decisions, .ics calendar with a reminder the day before
+- Notifications (vote, announcement, reminder, payment confirmed), signed-in devices and "Sign out everywhere"
 
 **Meetings**
 - The year's meetings created automatically, countdown, live Guinea time
@@ -50,9 +58,9 @@ Complete software for an association that meets every month: members, meetings, 
 | **Dark mode** | **English interface** |
 | ![Dark mode](docs/captures/sombre.jpg) | ![English](docs/captures/anglais.jpg) |
 
-**Member page on a phone**: announcements, amount due, voting.
+**Member space on a phone**: home, Orange Money payment, documents.
 
-![Member page](docs/captures/telephone.jpg)
+![Member space](docs/captures/telephone.jpg)
 
 *Names and amounts in the screenshots are demo data.*
 

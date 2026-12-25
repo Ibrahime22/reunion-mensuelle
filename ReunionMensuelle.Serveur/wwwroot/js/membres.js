@@ -6,8 +6,8 @@ const { h, api, bouton, champ, tableau, etat, argent, annoncer, confirmer, sessi
 const memoire = { recherche: '', anciens: false };
 
 export async function membres(page) {
-  const liste = await api.Membre.Lister(memoire.anciens);
   const peutInscrire = aRole(Role.Secretaire);
+  const [liste, attente] = await Promise.all([api.Membre.Lister(memoire.anciens), peutInscrire ? api.Membre.ListerInscriptions() : []]);
   const resultats = h('div');
   const compte = h('p.aide');
   const recherche = h('input', {
@@ -16,9 +16,10 @@ export async function membres(page) {
   });
 
   function filtrer() {
-    const trouves = liste.filter(m => N.contient([m.code, m.nomComplet, m.telephone, m.telephone.replace(/\D/g, ''), m.quartier, m.commune, m.pays].join(' '), memoire.recherche));
+    const trouves = liste.filter(m => N.contient([m.code, m.nomComplet, m.nomPere, m.telephone, m.telephone.replace(/\D/g, ''), m.quartier, m.commune, m.pays].join(' '), memoire.recherche));
     compte.textContent = `${trouves.length} ${trouves.length > 1 ? 'membres' : 'membre'}`;
     resultats.replaceChildren(tableau([
+      { t: '', tri: false, v: m => N.photoMembre(m) },
       { t: 'Identifiant', v: m => h('span.code', m.code) },
       { t: 'Nom', v: m => h('a', { href: `#/membres/${m.id}` }, `${m.nom} ${m.prenom}`) },
       { t: 'Numéro', v: m => m.telephone },
@@ -35,7 +36,9 @@ export async function membres(page) {
   filtrer();
 
   page.append(
-    h('header.titre', h('h1', 'Membres'), peutInscrire && h('a.bouton.principal', { href: '#/inscription' }, 'Inscrire un membre')),
+    h('header.titre', h('h1', 'Membres'), peutInscrire && h('div.boutons.gauche', bouton('Inviter à s\'inscrire', inviter),
+      h('a.bouton.principal', { href: '#/inscription' }, 'Inscrire un membre'))),
+    attente.length > 0 ? inscriptionsEnAttente(attente, liste) : '',
     h('div.outils', recherche, h('label.case', h('input', {
       type: 'checkbox', checked: memoire.anciens, onchange: e => { memoire.anciens = e.target.checked; N.rafraichir(); }
     }), 'Inclure les anciens')),
@@ -48,6 +51,8 @@ function fiche(m) {
   const c = {
     nom: champ('Nom', { value: m.nom, required: true }),
     prenom: champ('Prénom', { value: m.prenom, required: true }),
+    nomPere: champ(nouveau ? 'Nom du père' : 'Nom du père (conseillé)', { value: m.nomPere ?? '', required: nouveau, maxlength: 120 },
+      { aide: 'Distingue deux membres qui portent le même nom.' }),
     telephone: champ('Numéro de téléphone', { value: m.telephone, type: 'tel', required: true }),
     quartier: champ('Quartier', { value: m.quartier, required: true }),
     commune: champ('Commune', { value: m.commune, required: true }),
@@ -64,8 +69,9 @@ function fiche(m) {
     lire() {
       if (!c.cotisation.valeur.trim()) throw new N.Erreur('Écrivez le montant de la cotisation mensuelle de ce membre (0 s\'il est exempté).');
       if (!c.dateInscription.valeur) throw new N.Erreur('Choisissez la date d\'inscription.');
+      if (nouveau && !c.nomPere.valeur.trim()) throw new N.Erreur('Écrivez le nom du père : il distingue deux membres qui portent le même nom.');
       return {
-        id: m.id ?? 0, nom: c.nom.valeur, prenom: c.prenom.valeur, telephone: c.telephone.valeur, courriel: c.courriel.valeur,
+        id: m.id ?? 0, nom: c.nom.valeur, prenom: c.prenom.valeur, nomPere: c.nomPere.valeur, telephone: c.telephone.valeur, courriel: c.courriel.valeur,
         quartier: c.quartier.valeur, commune: c.commune.valeur, pays: c.pays.valeur, dateInscription: c.dateInscription.valeur,
         cotisationMensuelle: N.lireMontant(c.cotisation.valeur), sansWhatsapp: sansWhatsapp.checked, langue: langue.valeur
       };
@@ -103,8 +109,21 @@ export async function dossier(page, id) {
 
   page.append(
     h('a.retour', { href: '#/membres' }, 'Tous les membres'),
-    h('header.titre', h('div', h('h1', m.nomComplet), h('p.aide', h('span.code', m.code), `, ${m.telephone}, ${m.quartier}, ${m.commune}, ${m.pays}`),
-      h('p.aide', `Inscription : ${N.dateLongue(m.dateInscription)}`, m.dateDepart && `. Départ : ${N.dateLongue(m.dateDepart)}`))),
+    h('header.titre.avec-photo', h('div.photo-dossier', N.photoMembre(m, 'grande'), modifie && h('div.boutons-photo',
+      bouton(m.aPhoto ? 'Changer la photo' : 'Ajouter une photo', async () => {
+        const fichier = await N.choisirPhoto();
+        if (!fichier) return;
+        await api.Membre.ChangerPhoto(m.id, await N.reduirePhoto(fichier));
+        annoncer('La photo est enregistrée.'); N.rafraichir();
+      }),
+      m.aPhoto && bouton('Retirer', async () => {
+        if (!await confirmer('Retirer la photo ?', `La photo de ${m.nomComplet} sera supprimée.`, 'Retirer la photo', 'danger')) return;
+        await api.Membre.SupprimerPhoto(m.id); N.rafraichir();
+      }))),
+      h('div.identite', h('h1', m.nomComplet), m.nomPere && h('p.aide', `Fils ou fille de ${m.nomPere}`),
+        h('p.aide', h('span.code', m.code), `, ${m.telephone}, ${m.quartier}, ${m.commune}, ${m.pays}`),
+        h('p.aide', `Inscription : ${N.dateLongue(m.dateInscription)}`, m.dateDepart && `. Départ : ${N.dateLongue(m.dateDepart)}`),
+        !m.dateDepart && h('p.aide', m.aCompte ? etat('Compte activé', 'bien') : etat('Compte pas encore activé', 'neutre')))),
     h('dl.registre',
       h('div', h('dt', 'Cotisation mensuelle'), h('dd', argent(m.cotisationMensuelle))),
       h('div', h('dt', 'Reste à payer'), h('dd' + (dus.length ? '.mal' : ''), dus.length ? `${argent(dus.reduce((t, l) => t + l.reste, 0))} (${dus.length} mois)` : 'À jour')),
@@ -140,7 +159,7 @@ export async function dossier(page, id) {
       ], presences, { vide: 'Aucune réunion terminée depuis son inscription.' })],
       [`Amendes (${amendes.filter(a => a.due).length})`, () => ongletAmendes(m, amendes, encaisse)],
       [`Prêts (${prets.filter(p => p.reste > 0).length})`, () => ongletPrets(m, prets, encaisse)],
-      ...(!m.dateDepart && (modifie || encaisse) ? [['Page du membre', () => pageDuMembre(m)]] : []),
+      ...(!m.dateDepart && (modifie || encaisse) ? [['Accès du membre', () => pageDuMembre(m)]] : []),
       ...(modifie || encaisse ? [['Modifier la fiche', () => modifie ? modifier(m) : cotisationSeule(m)]] : [])
     ], dossierMemoire));
 }
@@ -270,26 +289,108 @@ function modifier(m) {
     bouton('Enregistrer', async () => { await api.Membre.Enregistrer(f.lire()); annoncer('La fiche est enregistrée.'); N.rafraichir(); }, { genre: 'principal' })));
 }
 
-/** Lien secret vers la page du membre, à lui envoyer. Le code est après le # : il ne passe jamais dans les journaux du serveur. */
+/** Espace du membre : lien d'activation, compte et mot de passe. Le code du lien est après le # : il ne passe jamais dans les journaux du serveur. */
 function pageDuMembre(m) {
   const resultat = h('div');
+  const adresse = new URL('membre.html', document.baseURI).href;
+  const envoyer = (texte, libelle = 'Envoyer') => m.sansWhatsapp
+    ? bouton(`${libelle} par SMS`, () => N.sms([m], texte), { genre: 'principal' })
+    : bouton(`${libelle} par WhatsApp`, () => N.whatsapp(m.telephone, m.pays, texte), { genre: 'principal' });
+  const copier = (valeur, quoi) => bouton(`Copier ${quoi}`, async () => {
+    try { await navigator.clipboard.writeText(valeur); } catch { throw new N.Erreur('Le navigateur a refusé la copie. Sélectionnez le texte et copiez-le.'); }
+    annoncer('C\'est copié.');
+  });
   return h('div',
-    h('p.aide', 'Chaque membre peut voir sur son téléphone ses cotisations, ses versements et ses présences, sans rien pouvoir modifier. Le lien est personnel : toute personne qui l\'a peut voir cette page.'),
+    h('section.bloc', h('h2', m.aCompte ? 'Compte activé' : 'Compte pas encore activé'),
+      h('p', m.aCompte
+        ? `${m.nomComplet} se connecte à son espace avec son identifiant ${m.code} et le mot de passe qu'il a choisi, depuis n'importe quel téléphone.`
+        : `${m.nomComplet} n'a pas encore choisi de mot de passe. Envoyez-lui son lien personnel : en l'ouvrant, il crée son mot de passe, puis il se connecte avec son identifiant ${m.code}.`),
+      h('p.aide', 'Dans son espace, il voit ses cotisations, ses présences, les annonces, les collectes et les documents ; il vote, émarge par code QR, déclare ses paiements Orange Money et prévient de ses absences. Ses autres demandes passent par le bureau.')),
     h('div.boutons.gauche',
-      bouton('Créer un nouveau lien', async () => {
-        const lien = `${new URL('membre.html', document.baseURI)}#${await api.Membre.CreerLien(m.id)}`;
-        const texte = message('lien', m.langue, { nom: m.nomComplet, groupe: session.parametres.nomGroupe, lien });
+      bouton(m.aCompte ? 'Créer un nouveau lien' : 'Créer le lien d\'activation', async () => {
+        const lien = `${adresse}#${await api.Membre.CreerLien(m.id)}`;
+        const texte = message('lien', m.langue, { nom: m.nomComplet, groupe: session.parametres.nomGroupe, lien, code: m.code });
         resultat.replaceChildren(h('section.bloc', h('h2', 'Lien à envoyer'), h('input', { value: lien, readonly: true, 'aria-label': 'Lien personnel', onfocus: e => e.target.select() }),
           h('p.aide', 'Envoyez-le maintenant : il ne sera plus affiché. L\'ancien lien, s\'il y en avait un, ne fonctionne plus.'),
-          h('div.boutons.gauche', m.sansWhatsapp ? bouton('Envoyer par SMS', () => N.sms([m], texte), { genre: 'principal' }) : bouton('Envoyer par WhatsApp', () => N.whatsapp(m.telephone, m.pays, texte), { genre: 'principal' }),
-            bouton('Copier le lien', async () => { try { await navigator.clipboard.writeText(lien); } catch { throw new N.Erreur('Le navigateur a refusé la copie. Sélectionnez le lien et copiez-le.'); } annoncer('Le lien est copié.'); }))));
+          h('div.boutons.gauche', envoyer(texte), copier(lien, 'le lien'))));
       }, { genre: 'principal' }),
-      bouton('Fermer la page du membre', async () => {
-        if (!await confirmer('Fermer sa page ?', 'Le lien déjà envoyé ne fonctionnera plus.', 'Fermer la page', 'danger')) return;
+      aRole(Role.President) && bouton('Donner un nouveau mot de passe', async () => {
+        if (!await confirmer('Nouveau mot de passe ?', `${m.nomComplet} recevra un mot de passe provisoire. Ses téléphones déjà connectés seront déconnectés ; il choisira ensuite son propre mot de passe.`, 'Créer le mot de passe')) return;
+        const motDePasse = await api.Membre.ReinitialiserMotDePasse(m.id);
+        const texte = message('motDePasse', m.langue, { nom: m.nomComplet, groupe: session.parametres.nomGroupe, code: m.code, motDePasse, lien: adresse });
+        resultat.replaceChildren(h('section.bloc', h('h2', 'Mot de passe provisoire'),
+          h('dl.registre', h('div', h('dt', 'Identifiant'), h('dd.code', m.code)), h('div', h('dt', 'Mot de passe'), h('dd.code', { translate: 'no' }, motDePasse))),
+          h('p.aide', 'Donnez-le-lui maintenant (en personne, par WhatsApp ou par SMS) : il ne sera plus affiché.'),
+          h('div.boutons.gauche', envoyer(texte), copier(motDePasse, 'le mot de passe'))));
+      }),
+      bouton('Fermer le lien personnel', async () => {
+        if (!await confirmer('Fermer le lien ?', 'Le lien déjà envoyé ne fonctionnera plus. Son mot de passe, s\'il en a un, continue de fonctionner.', 'Fermer le lien', 'danger')) return;
         await api.Membre.SupprimerLien(m.id);
         resultat.replaceChildren();
-        annoncer('La page est fermée.');
-      })), resultat);
+        annoncer('Le lien est fermé.');
+      })),
+    !aRole(Role.President) && h('p.aide', 'Mot de passe oublié ? Seul le président peut lui en donner un nouveau.'),
+    resultat);
+}
+
+// ---------- Inscription par lien ----------
+
+/** Crée un lien d'inscription et l'envoie par WhatsApp ou par SMS à la personne invitée. */
+async function inviter() {
+  const nom = champ('Nom de la personne (facultatif)', { autocomplete: 'off' });
+  const telephone = champ('Numéro de téléphone', { type: 'tel', placeholder: '+224 6xx xx xx xx' });
+  const langue = champ('Langue du message', { value: 'fr' }, { choix: [['fr', 'Français'], ['en', 'Anglais']] });
+  const sansWa = h('input', { type: 'checkbox' });
+  if (!await N.formulaire('Inviter à s\'inscrire', [
+    h('p.aide', 'La personne reçoit un lien sur son téléphone. Elle remplit elle-même sa fiche (avec le nom de son père et sa photo), choisit son mot de passe et reçoit tout de suite son identifiant. Son inscription attend ensuite votre validation.'),
+    nom.el, telephone.el, langue.el, h('label.case', sansWa, 'N\'a pas WhatsApp : envoyer par SMS')], 'Créer le lien')) return;
+  const invitation = await api.Membre.Inviter(nom.valeur, telephone.valeur);
+  const lien = `${new URL('membre.html', document.baseURI)}#i=${invitation.lien}`;
+  const texte = message('inscription', langue.valeur, { nom: nom.valeur.trim(), groupe: session.parametres.nomGroupe, lien });
+  const personne = { id: 0, nomComplet: nom.valeur.trim() || invitation.telephone, telephone: invitation.telephone, pays: 'Guinée' };
+  await N.fenetre('Lien d\'inscription', [
+    h('p', `Lien valable jusqu'au ${N.dateLongue(invitation.expire)}, pour une seule inscription.`),
+    h('input', { value: lien, readonly: true, 'aria-label': 'Lien d\'inscription', onfocus: e => e.target.select() }),
+    h('p.aide', 'Envoyez-le maintenant : il ne sera plus affiché.')
+  ], fermer => [
+    h('button', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(texte); annoncer('Le message est copié.'); } catch { /* copie refusée */ } } }, 'Copier le message'),
+    sansWa.checked
+      ? h('button.principal', { type: 'button', onclick: () => N.essayer(async () => { await N.sms([personne], texte); fermer(true); }) }, 'Envoyer par SMS')
+      : h('button.principal', { type: 'button', onclick: () => N.essayer(async () => { N.whatsapp(personne.telephone, personne.pays, texte); fermer(true); }) }, 'Envoyer par WhatsApp')
+  ]);
+}
+
+/** Inscriptions faites par les personnes elles-mêmes, à accepter ou refuser. */
+function inscriptionsEnAttente(attente, membresActuels) {
+  // Montant proposé : la cotisation la plus fréquente parmi les membres actifs.
+  const frequences = new Map();
+  for (const m of membresActuels.filter(x => !x.dateDepart)) frequences.set(m.cotisationMensuelle, (frequences.get(m.cotisationMensuelle) ?? 0) + 1);
+  const habituelle = [...frequences].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+  return h('section.bloc.attention.inscriptions', h('h2', attente.length > 1 ? `Inscriptions à valider (${attente.length})` : 'Inscription à valider'),
+    h('p.aide', 'Ces personnes se sont inscrites avec le lien reçu sur leur téléphone. Vérifiez qu\'elles font bien partie du groupe avant d\'accepter.'),
+    h('ul.liste-inscriptions', attente.map(i => h('li',
+      N.vignette(i.nomComplet, i.aPhoto ? `photos/inscription/${i.id}` : '', 'moyenne'),
+      h('div.qui-inscrit', h('strong', i.nomComplet), h('span', `Fils ou fille de ${i.nomPere}`),
+        h('span.aide', h('span.code', i.code), `, ${i.telephone}, ${i.quartier}, ${i.commune}, ${i.pays}${i.courriel ? ', ' + i.courriel : ''}`),
+        h('span.aide', `Inscrit le ${N.heure(i.quand)}${i.langue === 'en' ? ', messages en anglais' : ''}${i.sansWhatsapp ? ', pas de WhatsApp' : ''}`)),
+      h('div.boutons.gauche',
+        bouton('Accepter', async () => {
+          const doublons = await api.Membre.Doublons(0, i.prenom, i.nom, i.telephone);
+          const cotisation = champ(`Cotisation mensuelle (${session.parametres.devise})`, { value: N.nombre(habituelle), inputmode: 'numeric' }, { aide: 'Écrivez 0 s\'il est exempté.' });
+          if (!await N.formulaire(`Accepter l'inscription de ${i.nomComplet} ?`, [
+            h('p', `Identifiant ${i.code}. Il pourra se connecter tout de suite avec le mot de passe qu'il a choisi.`),
+            doublons.length > 0 && h('p.mal', 'Attention, même nom qu\'un membre déjà inscrit : ', doublons.slice(0, 3).map(d => `${d.code} ${d.nomComplet}${d.nomPere ? ` (fils/fille de ${d.nomPere})` : ''}`).join(', '), '.'),
+            cotisation.el], 'Accepter l\'inscription')) return;
+          const m = await api.Membre.AccepterInscription(i.id, N.lireMontant(cotisation.valeur));
+          annoncer(`${m.nomComplet} est membre, avec l'identifiant ${m.code}.`);
+          N.rafraichir();
+        }, { genre: 'principal' }),
+        bouton('Refuser', async () => {
+          const motif = champ('Motif (facultatif)', { placeholder: 'Personne inconnue du bureau' });
+          if (!await N.formulaire(`Refuser l'inscription de ${i.nomComplet} ?`, [h('p', 'Son identifiant et son mot de passe ne fonctionneront pas.'), motif.el], 'Refuser l\'inscription')) return;
+          await api.Membre.RefuserInscription(i.id, motif.valeur);
+          N.rafraichir();
+        }))))));
 }
 
 function cotisationSeule(m) {

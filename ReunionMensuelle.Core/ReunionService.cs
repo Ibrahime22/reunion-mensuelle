@@ -2,7 +2,7 @@ using static ReunionMensuelle.Core.BaseDeDonnees;
 
 namespace ReunionMensuelle.Core;
 
-internal sealed class ReunionService(Contexte c) : IReunionService
+internal sealed partial class ReunionService(Contexte c) : IReunionService
 {
     public List<Reunion> ListerAnnee(int annee)
     {
@@ -233,7 +233,8 @@ internal sealed class ReunionService(Contexte c) : IReunionService
         if (question.Length > 300) throw new ErreurMetier("La question est trop longue (300 caractères au plus).");
         var id = c.Bd.Nombre("SELECT COALESCE(MAX(id), 0) + 1 FROM vote");
         c.Executer("Vote ouvert", $"{Nom(r)} : {question}", new Requete(
-            "INSERT INTO vote (id, point_id, question) VALUES ($id, $p, $q)", ("$id", id), ("$p", pointId), ("$q", question)));
+            "INSERT INTO vote (id, point_id, question) VALUES ($id, $p, $q)", ("$id", id), ("$p", pointId), ("$q", question)),
+            Avis.Pour(null, $"Vote ouvert : {question}. Votez depuis votre espace.", $"Vote open: {question}. Vote from your space.", c.Maintenant()));
         return id;
     }
 

@@ -95,12 +95,12 @@ async function detail(page, r, jour) {
         location.href = `mailto:?bcc=${adresses.map(encodeURIComponent).join(',')}&subject=${encodeURIComponent(`Réunion du ${N.dateLongue(r.date)}`)}&body=${encodeURIComponent(invitation())}`;
       })),
     N.onglets([
-      [`Présences (${presences.length})`, () => ongletPresences(r, presences, saisie, apres)],
+      [`Présences (${presences.length})`, () => ongletPresences(r, presences, saisie, apres, new Set(membresActifs.filter(m => m.aPhoto).map(m => m.id)))],
       [`Points débattus (${points.length})`, () => ongletPoints(r, points, votes, saisie, apres)]
     ], memoire)));
 }
 
-function ongletPresences(r, presences, saisie, apres) {
+function ongletPresences(r, presences, saisie, apres, avecPhoto = new Set()) {
   const bilan = h('p.bilan', { role: 'status' });
   const compter = () => {
     const n = s => presences.filter(p => p.statut === s).length, reste = n(null);
@@ -124,7 +124,8 @@ function ongletPresences(r, presences, saisie, apres) {
       if (!await enFile(() => N.essayer(() => api.Reunion.DefinirPresence(r.id, p.membreId, statut, texte)))) { Object.assign(p, avant); motif.value = avant.motif; afficher(); compter(); }
     };
     afficher();
-    return h('li', h('span.qui', h('a', { href: `#/membres/${p.membreId}` }, p.nomComplet), h('span.code', p.code)), h('div.choix', { role: 'group', 'aria-label': `Présence de ${p.nomComplet}` }, choix), motif);
+    // La photo aide à reconnaître la personne au moment de l'émargement.
+    return h('li', N.vignette(p.nomComplet, avecPhoto.has(p.membreId) ? `photos/membre/${p.membreId}` : ''), h('span.qui', h('a', { href: `#/membres/${p.membreId}` }, p.nomComplet), h('span.code', p.code)), h('div.choix', { role: 'group', 'aria-label': `Présence de ${p.nomComplet}` }, choix), motif);
   };
   return h('div', h('div.outils', bilan, saisie && bouton('Marquer les autres présents', async () => { await api.Reunion.MarquerResteCommePresent(r.id); apres(); })),
     presences.length ? h('ul.presences', presences.map(ligne)) : h('p.vide', 'Personne n\'était encore membre à cette date.'));
