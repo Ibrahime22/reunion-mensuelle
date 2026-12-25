@@ -8,7 +8,7 @@ Le projet suit le Guide Scrum. Le dossier de projet complet (PDF) détaille chaq
 |---|---|---|
 | Product Owner | Un membre du bureau désigné par le groupe (le président ou son représentant) | Porte le Product Goal, ordonne le backlog, accepte ou refuse l'incrément |
 | Scrum Master | Ibrahima Diallo (à confier à un autre membre du bureau dès que possible) | Fait respecter Scrum, anime les événements, lève les obstacles |
-| Developers | Ibrahima Diallo, avec un assistant de programmation | Planifie le sprint, programme, teste, documente |
+| Developer | Ibrahima Diallo | Planifie le sprint, programme, teste, documente |
 
 **Product Goal** : le bureau du groupe Thierno Samba tient toute la vie du groupe (membres, réunions, cotisations, caisse, solidarité) dans un seul outil, sur ses appareils, sans papier, et chaque membre suit sa situation sur son téléphone.
 
