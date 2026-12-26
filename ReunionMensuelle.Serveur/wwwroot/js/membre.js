@@ -90,10 +90,11 @@ async function inscrire(jeton) {
     h('p', reponse.status === 404 ? 'Ce lien a déjà servi, ou il est trop ancien. Demandez un nouveau lien au secrétaire.' : 'Réessayez dans une minute.'),
     h('button', { type: 'button', onclick: () => { history.replaceState(null, '', location.pathname); connexion(); } }, 'Déjà inscrit ? Se connecter')));
   const invitation = await reponse.json();
-  const [prenom, ...reste] = (invitation.nom || '').trim().split(/\s+/);
+  // Le nom de famille vient en dernier : « Mamadou Aliou Diallo » → prénom « Mamadou Aliou », nom « Diallo ».
+  const mots = (invitation.nom || '').trim().split(/\s+/), nomFamille = mots.length > 1 ? mots.pop() : '', prenom = mots.join(' ');
   const c = {
     prenom: entree('Prénom', { autocomplete: 'given-name', value: invitation.nom ? prenom : '', required: true, maxlength: 80 }),
-    nom: entree('Nom', { autocomplete: 'family-name', value: reste.join(' '), required: true, maxlength: 80 }),
+    nom: entree('Nom', { autocomplete: 'family-name', value: nomFamille, required: true, maxlength: 80 }),
     nomPere: entree('Nom du père', { required: true, maxlength: 120 }, 'Prénom et nom de votre père : il distingue deux membres qui portent le même nom.'),
     telephone: entree('Numéro de téléphone', { type: 'tel', autocomplete: 'tel', value: invitation.telephone, required: true }),
     quartier: entree('Quartier', { required: true }),

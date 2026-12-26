@@ -50,7 +50,7 @@ internal sealed partial class CaisseService
     public long CreerCollecte(string titre, string motif, DateOnly date, decimal montantParMembre, DateOnly? echeance)
     {
         var t = (titre ?? "").Trim();
-        if (t == "") throw new ErreurMetier("Écrivez le titre de la collecte (par exemple « Décès du père de Mariama »).");
+        if (t == "") throw new ErreurMetier("Écrivez le titre de la collecte (par exemple « Baptême chez Boubacar Diallo »).");
         if (t.Length > 120) throw new ErreurMetier("Le titre est trop long (120 caractères au plus).");
         if (montantParMembre < 0) throw new ErreurMetier("Le montant ne peut pas être négatif.");
         if (date > c.Aujourdhui) throw new ErreurMetier("La date ne peut pas être dans le futur.");

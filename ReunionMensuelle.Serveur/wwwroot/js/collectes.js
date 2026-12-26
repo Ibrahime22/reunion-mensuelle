@@ -35,7 +35,7 @@ function liste(collectes, ecrit) {
 }
 
 async function nouvelle() {
-  const titre = champ('Titre', { placeholder: 'Décès du père de Mariama Bah', maxlength: 120 });
+  const titre = champ('Titre', { placeholder: 'Baptême chez Boubacar Diallo', maxlength: 120 });
   const motif = champ('Message aux membres (facultatif)', { type: 'multiligne', rows: 3, placeholder: 'La levée du corps aura lieu…' });
   const montant = champ(`Montant demandé à chaque membre (${session.parametres.devise})`, { inputmode: 'numeric', placeholder: '0 = chacun donne ce qu\'il veut' });
   const date = champ('Début', { type: 'date', value: N.aujourdhui(), max: N.aujourdhui() });
