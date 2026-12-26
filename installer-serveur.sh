@@ -26,8 +26,8 @@ etape() { echo; echo "==> $*"; }
 ZIP="$(cd "$(dirname "$ZIP")" && pwd)/$(basename "$ZIP")"
 
 etape "1/7  Installation de Docker et des outils (quelques minutes)…"
-sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq unzip curl openssl dnsutils iptables-persistent >/dev/null
+sudo apt-get -o DPkg::Lock::Timeout=600 update -qq
+sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -qq unzip curl openssl dnsutils iptables-persistent >/dev/null
 if ! command -v docker >/dev/null; then
   curl -fsSL https://get.docker.com | sudo sh >/dev/null
 fi
@@ -56,7 +56,8 @@ if [ -f "$DOSSIER/.env" ]; then
 fi
 TEMP="$(mktemp -d)"; trap 'rm -rf "$TEMP"' EXIT
 unzip -q "$ZIP" -d "$TEMP"
-SOURCE="$TEMP"; [ -d "$TEMP/ReunionMensuelle" ] && SOURCE="$TEMP/ReunionMensuelle"
+# Le zip livré (dossier ReunionMensuelle) comme celui de GitHub (dossier reunion-mensuelle-main) conviennent.
+SOURCE="$(dirname "$(find "$TEMP" -maxdepth 2 -name docker-compose.yml | head -n1)")"
 [ -f "$SOURCE/docker-compose.yml" ] || erreur "ce zip ne contient pas le serveur (docker-compose.yml introuvable)."
 mkdir -p "$DOSSIER"
 cp -a "$SOURCE"/. "$DOSSIER"/
@@ -64,7 +65,7 @@ chmod +x "$DOSSIER/mettre-a-jour.sh"
 cd "$DOSSIER"
 
 etape "4/7  Création du fichier .env…"
-CODE="$(openssl rand -hex 8 | tr 'a-f' 'A-F')"
+CODE="${CODE_INSTALLATION:-$(openssl rand -hex 8 | tr 'a-f' 'A-F')}"
 cp exemple.env .env
 sed -i "s|^DOMAINE=.*|DOMAINE=$DOMAINE|; s|^CODE_INSTALLATION=.*|CODE_INSTALLATION=$CODE|" .env
 chmod 600 .env
