@@ -31,6 +31,10 @@ Pour arrêter : Ctrl + C dans le Terminal. Les données d'essai sont dans le dos
 
 Il faut un petit serveur Linux (1 Go de mémoire suffit), Docker, et un nom de domaine qui pointe vers son adresse IP.
 
+**En une commande** (serveur Ubuntu neuf) : envoyez le zip et `installer-serveur.sh` sur le serveur, puis lancez `bash installer-serveur.sh votre-domaine.com ReunionMensuelle-v6.2.0.zip`. Le script installe Docker, ouvre les ports 80 et 443, crée `.env` avec un code d'installation tiré au hasard, démarre le site en HTTPS et affiche le code à saisir.
+
+**À la main** :
+
 1. Copiez ce dossier sur le serveur.
 2. Copiez `exemple.env` sous le nom `.env`, puis écrivez votre domaine et un long code d'installation.
 3. Lancez `docker compose up -d --build`, avec les ports 80 et 443 ouverts. Le certificat HTTPS est obtenu tout seul.
