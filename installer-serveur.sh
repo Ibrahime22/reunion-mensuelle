@@ -34,6 +34,12 @@ fi
 sudo usermod -aG docker "$USER"
 DOCKER="sudo docker"
 
+# Petit serveur (1 Go de mémoire) : un fichier d'échange de 2 Go évite que la construction s'arrête faute de mémoire.
+if [ "$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo)" -lt 1800 ] && ! swapon --show | grep -q .; then
+  sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile >/dev/null && sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+fi
+
 etape "2/7  Ouverture des ports 80 et 443…"
 # Les images Ubuntu d'Oracle bloquent tout sauf SSH : on ajoute les deux ports avant la règle de rejet.
 REJET="$(sudo iptables -L INPUT --line-numbers -n | awk '$2=="REJECT"{print $1; exit}')"
