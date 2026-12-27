@@ -38,7 +38,10 @@ docker compose cp "reunion:/donnees/avant-maj-$QUAND.db" "sauvegardes-maj/avant-
 echo "     Copie gardée : $DOSSIER/sauvegardes-maj/avant-maj-$QUAND.db"
 
 echo "2/5  Mise de côté de la version actuelle…"
-tar --exclude=./sauvegardes-maj --exclude=./ancienne-version.tar.gz -czf ancienne-version.tar.gz .
+# L'archive est écrite hors du dossier, sinon tar voit le dossier changer pendant la copie.
+ARCHIVE="$(mktemp /tmp/ancienne-version.XXXXXX.tar.gz)"
+tar --exclude=./sauvegardes-maj --exclude=./ancienne-version.tar.gz -czf "$ARCHIVE" . || [ $? -eq 1 ]
+mv -f "$ARCHIVE" ancienne-version.tar.gz
 
 echo "3/5  Installation de la nouvelle version…"
 TEMP="$(mktemp -d)"
