@@ -707,7 +707,10 @@ const MOTS_V63 = {
   'Aucun membre dans le fichier : remplissez une ligne par membre sous la ligne des titres.': 'No member in the file: fill in one row per member below the header row.',
   'Aucune ligne ne peut être inscrite : corrigez les erreurs dans le fichier.': 'No row can be registered: fix the errors in the file.',
   'Écrivez le nom du père.': 'Enter the father\'s name.', 'Écrivez la cotisation mensuelle (0 si le membre est exempté).': 'Enter the monthly dues (0 if the member is exempt).',
-  'Même nom et même père qu\'une ligne plus haut.': 'Same name and same father as a row above.'
+  'Même nom et même père qu\'une ligne plus haut.': 'Same name and same father as a row above.',
+  'Inscrit le': 'Registered on', 'Membre déjà inscrit (facultatif)': 'Registered member (optional)', 'Choisir un membre…': 'Choose a member…',
+  'Le nom et l\'identifiant se remplissent ; vous pouvez les changer.': 'The name and username fill in; you can change them.',
+  'Président, trésorier, secrétaire ou vérificateur : choisissez un membre déjà inscrit, ou écrivez le nom d\'une autre personne.': 'President, treasurer, secretary or auditor: choose a registered member, or type another person\'s name.'
 };
 
 const DICTIONNAIRE = new Map(Object.entries({ ...MOTS, ...MOTS_V6, ...MOTS_V61, ...MOTS_V62, ...MOTS_V63 }).map(([fr, en]) => [fr.trim(), en]));

@@ -56,6 +56,15 @@
             <Border Grid.Column="2" Style="{StaticResource Bloc}" VerticalAlignment="Top">
                 <StackPanel>
                     <TextBlock Text="Ajouter un administrateur" Style="{StaticResource TitreBloc}" Margin="0" />
+                    <TextBlock Text="Membre déjà inscrit (facultatif)" Style="{StaticResource Etiquette}" />
+                    <ComboBox ItemsSource="{Binding Membres}" SelectedItem="{Binding MembreChoisi}" AutomationProperties.Name="Membre déjà inscrit"
+                              ToolTip="Le nom et l'identifiant se remplissent ; vous pouvez les changer">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock><Run Text="{Binding NomComplet, Mode=OneWay}" /> (<Run Text="{Binding Code, Mode=OneWay}" />)</TextBlock>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
                     <TextBlock Text="Nom complet" Style="{StaticResource Etiquette}" />
                     <TextBox Text="{Binding NomComplet, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom complet" />
                     <TextBlock Text="Identifiant de connexion" Style="{StaticResource Etiquette}" />

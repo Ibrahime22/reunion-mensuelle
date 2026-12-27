@@ -33,6 +33,8 @@ public sealed class Langue
     private static readonly Dictionary<string, string> Dictionnaire = new()
     {
         // Version 6.3 : rapport de réunion, liste des membres, reçu d'avance
+        ["Membres dans l'ordre d'inscription."] = "Members in order of registration.",
+        ["Inscrit le"] = "Registered on",
         ["Abs."] = "Abs.",
         ["Absent"] = "Absent",
         ["Amendes ({0})"] = "Fines ({0})",

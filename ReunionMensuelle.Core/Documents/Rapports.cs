@@ -206,7 +206,7 @@ public static partial class DocumentsReunion
             var h = lignes[m.Id].ToList();
             return new StatMembre(m, h.Count(x => x.Statut == StatutPresence.Present), h.Count(x => x.Statut == StatutPresence.Excuse),
                 h.Count(x => x.Statut == StatutPresence.Absent));
-        }).OrderBy(x => x.Membre.Nom).ThenBy(x => x.Membre.Prenom).ToList();
+        }).OrderBy(x => x.Membre.DateInscription).ThenBy(x => x.Membre.Id).ToList(); // premiers inscrits en haut
     }
 
     private static string Periode(Langue l, int annee) => annee == 0 ? l.T("depuis le début") : l.T("en {0}", annee);
@@ -225,7 +225,7 @@ public static partial class DocumentsReunion
         var pdf = new FichierPdf(l.T("Liste des membres, {0}", p.NomGroupe));
         pdf.EnTete(p.NomGroupe);
         pdf.Titre(l.T("Liste des membres inscrits"));
-        pdf.Paragraphe(l.T("Situation au {0}. Présences {1} ({2} réunions tenues).", l.DateLongue(s.Aujourdhui), Periode(l, annee), tenues));
+        pdf.Paragraphe(l.T("Situation au {0}. Présences {1} ({2} réunions tenues).", l.DateLongue(s.Aujourdhui), Periode(l, annee), tenues) + " " + l.T("Membres dans l'ordre d'inscription."));
 
         var avecReunions = stats.Where(x => x.Taux is not null).ToList();
         pdf.SousTitre(l.T("En résumé"));
@@ -241,11 +241,11 @@ public static partial class DocumentsReunion
         ], 1);
 
         pdf.SousTitre(l.T("Les membres ({0})", stats.Count));
-        pdf.Tableau(["#", l.T("Membre"), l.T("Téléphone"), l.T("Lieu"), l.T("Prés."), l.T("Exc."), l.T("Abs."), l.T("Taux"), l.T("Assiduité")],
+        pdf.Tableau(["#", l.T("Membre"), l.T("Inscrit le"), l.T("Lieu"), l.T("Prés."), l.T("Exc."), l.T("Abs."), l.T("Taux"), l.T("Assiduité")],
             [0.42, 2.0, 1.45, 1.45, 0.78, 0.72, 0.72, 0.9, 1.25],
             stats.Select((x, i) => new[]
             {
-                (i + 1).ToString(), $"{x.Membre.NomComplet} ({x.Membre.Code})", x.Membre.Telephone, Lieu(x.Membre),
+                (i + 1).ToString(), $"{x.Membre.NomComplet} ({x.Membre.Code})\u00A0· {x.Membre.Telephone}", Calendrier.DateCourte(x.Membre.DateInscription), Lieu(x.Membre),
                 x.Presents.ToString(), x.Excuses.ToString(), x.Absents.ToString(), x.Taux is { } t ? $"{100 * t:0} %" : "–", l.T(x.Assiduite)
             }), 4, 5, 6, 7);
         pdf.Paragraphe(l.T("Prés. : présent ; Exc. : absent excusé ; Abs. : absent sans excuse. Taux : part des réunions où le membre était présent."));

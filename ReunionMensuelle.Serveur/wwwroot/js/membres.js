@@ -7,7 +7,9 @@ const memoire = { recherche: '', anciens: false, exterieur: false };
 
 export async function membres(page) {
   const peutInscrire = aRole(Role.Secretaire);
-  const [liste, attente] = await Promise.all([api.Membre.Lister(memoire.anciens), peutInscrire ? api.Membre.ListerInscriptions() : []]);
+  const [tous, attente] = await Promise.all([api.Membre.Lister(memoire.anciens), peutInscrire ? api.Membre.ListerInscriptions() : []]);
+  // Dans l'ordre d'inscription : les premiers inscrits en haut, le dernier en bas.
+  const liste = [...tous].sort((a, b) => a.dateInscription.localeCompare(b.dateInscription) || a.id - b.id);
   const resultats = h('div');
   const compte = h('p.aide');
   const recherche = h('input', {
@@ -23,7 +25,8 @@ export async function membres(page) {
     resultats.replaceChildren(tableau([
       { t: '', tri: false, v: m => N.photoMembre(m) },
       { t: 'Identifiant', v: m => h('span.code', m.code) },
-      { t: 'Nom', v: m => h('a', { href: `#/membres/${m.id}` }, `${m.nom} ${m.prenom}`) },
+      { t: 'Nom', v: m => h('a', { href: `#/membres/${m.id}` }, `${m.nom} ${m.prenom}`), tri: m => `${m.nom} ${m.prenom}` },
+      { t: 'Inscrit le', s: true, v: m => m.dateInscription, tri: m => `${m.dateInscription}-${String(m.id).padStart(6, '0')}` },
       { t: 'Numéro', v: m => m.telephone },
       { t: 'Quartier', v: m => m.quartier },
       { t: 'Commune ou ville', v: m => m.commune },

@@ -242,7 +242,8 @@ public sealed class MembresVM : Page
 
     private void Filtrer()
     {
-        Liste = _tous.Where(m => Texte.Contient(
+        // Dans l'ordre d'inscription : les premiers inscrits en haut, le dernier en bas.
+        Liste = _tous.OrderBy(m => m.DateInscription).ThenBy(m => m.Id).Where(m => Texte.Contient(
             $"{m.Code} {m.NomComplet} {m.NomPere} {m.Telephone} {Texte.Chiffres(m.Telephone)} {m.Quartier} {m.Commune} {m.Pays}", Recherche)).ToList();
         Notifier(nameof(Liste));
         Notifier(nameof(Compte));

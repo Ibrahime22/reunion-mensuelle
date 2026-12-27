@@ -1204,4 +1204,19 @@ public sealed class ReglesTests
         Assert.Equal(3, relu.Count);
         Assert.Contains(relu, l => l.Contains("Souvent absent"));
     }
+
+    [Fact]
+    public void La_liste_suit_l_ordre_d_inscription_et_un_membre_peut_devenir_administrateur()
+    {
+        var recent = Inscrire("Boubacar", new(2024, 5, 1));
+        var ancien = Inscrire("Ibrahima", new(2017, 1, 1));
+        var stats = DocumentsReunion.StatistiquesMembres(_s, 0);
+        Assert.Equal(new[] { ancien.Id, recent.Id }, stats.Select(x => x.Membre.Id).ToArray());
+        Assert.Equal("boubacar.diallo", Comptes.IdentifiantPropose(recent, ["p"]));
+        Assert.Equal("boubacar.diallo2", Comptes.IdentifiantPropose(recent, ["Boubacar.Diallo"]));
+        var m = Fiche("Mamadou Aliou", nom: "Condé", telephone: "620000009");
+        Assert.Equal("mamadou.conde", Comptes.IdentifiantPropose(m, []));
+        _s.Admins.Creer(Comptes.IdentifiantPropose(recent, _s.Admins.Lister().Select(a => a.Identifiant)), recent.NomComplet, Role.Tresorier, "exemple-test-9");
+        Assert.Contains(_s.Admins.Lister(), a => a.Identifiant == "boubacar.diallo" && a.Role == Role.Tresorier);
+    }
 }

@@ -7,12 +7,14 @@
 - **Membres à l'extérieur du pays** : liste de 51 pays avec indicatif ajouté au numéro (WhatsApp et SMS), ville au lieu de commune, quartier facultatif, heure de la réunion à l'heure locale du membre, filtre « À l'extérieur du pays »
 - **Rapport complet de chaque réunion** (PDF) : présences, absents et motifs, cotisations encaissées ce jour-là (dont l'avance), cotisations du mois et retards, amendes, dons, autres dépenses, caisse avant et après, points, décisions et votes, signatures
 - **Liste des membres imprimable** (PDF ou Excel) : présences, absences excusées ou non, taux de présence et assiduité (régulier 80 % et plus, irrégulier, souvent absent), par année ou depuis le début
+- **Liste des membres dans l'ordre d'inscription** : les premiers inscrits en haut, le dernier en bas (écran, PDF, Excel, version Windows)
+- **Un membre déjà inscrit peut devenir administrateur** (président, trésorier, secrétaire, vérificateur) : son nom et un identifiant sont remplis
 - Version Windows au même niveau ; protocole 9
 
 ### Qualité
 
-- 63 tests des règles (xUnit)
-- 103 étapes de parcours dans le navigateur (Playwright)
+- 64 tests des règles (xUnit)
+- 105 étapes de parcours dans le navigateur (Playwright)
 
 ## 6.2.0 — décembre 2026
 

@@ -130,6 +130,20 @@ public sealed class AdministrateursVM : Page
     public string Identifiant { get; set; } = "";
     public RoleVM NouveauRole { get; set; } = RoleVM.Tous[2];
 
+    /// <summary>Membres déjà inscrits : n'importe lequel peut recevoir un rôle (son nom et un identifiant sont remplis).</summary>
+    public IReadOnlyList<Membre> Membres { get; private set; } = [];
+    public Membre? MembreChoisi
+    {
+        get => null;
+        set
+        {
+            if (value is null) return;
+            NomComplet = value.NomComplet;
+            Identifiant = Comptes.IdentifiantPropose(value, Liste.Select(a => a.Identifiant));
+            NotifierTout();
+        }
+    }
+
     public LigneAdmin? Selection
     {
         get => _selection;
@@ -153,6 +167,7 @@ public sealed class AdministrateursVM : Page
     {
         var id = _selection?.A.Id;
         Liste = Services.Admins.Lister().Select(a => new LigneAdmin(a)).ToList();
+        Membres = Services.Membres.Lister(false).OrderBy(m => m.NomComplet, StringComparer.Create(Calendrier.Culture, true)).ToList();
         Choisir(Liste.FirstOrDefault(a => a.A.Id == id));
     }
 

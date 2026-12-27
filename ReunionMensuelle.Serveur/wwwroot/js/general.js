@@ -55,10 +55,32 @@ const ROLES = [['0', 'Président : tous les droits'], ['1', 'Trésorier : cotisa
 const motDePasse = (titre, nouveau = true) => champ(titre, { type: 'password', autocomplete: nouveau ? 'new-password' : 'current-password' });
 const verifier = (a, b) => { if (a.valeur !== b.valeur) throw new N.Erreur('Les deux mots de passe sont différents.'); return a.valeur; };
 
+/** Même règle que Comptes.IdentifiantPropose du serveur : « prénom.nom » sans accents, puis un chiffre s'il est pris. */
+function identifiantPropose(m, existants) {
+  const propre = t => N.simplifier(t).replace(/[^a-z0-9 -]/g, '').trim().replace(/\s+/g, '-').replace(/^-+|-+$/g, '');
+  const base = [propre(m.prenom.split(/\s+/)[0] ?? ''), propre(m.nom)].filter(Boolean).join('.') || m.code.toLowerCase();
+  const pris = new Set(existants.map(x => x.toLowerCase()));
+  let id = base;
+  for (let n = 2; pris.has(id); n++) id = base + n;
+  return id;
+}
+
 export async function administrateurs(page) {
-  const comptes = await api.Admin.Lister();
+  const [comptes, membresInscrits] = await Promise.all([api.Admin.Lister(), api.Membre.Lister(false)]);
+  // Un membre déjà inscrit peut recevoir n'importe quel rôle : son nom et un identifiant sont remplis pour lui.
+  const choixMembre = champ('Membre déjà inscrit (facultatif)', { value: '' }, {
+    choix: [['', 'Choisir un membre…'], ...[...membresInscrits].sort((a, b) => a.nomComplet.localeCompare(b.nomComplet, 'fr'))
+      .map(m => [String(m.id), `${m.nomComplet} (${m.code})`])],
+    aide: 'Le nom et l\'identifiant se remplissent ; vous pouvez les changer.'
+  });
   const nom = champ('Nom complet'), identifiant = champ('Identifiant de connexion', { autocapitalize: 'none' }), role = champ('Rôle', { value: '2' }, { choix: ROLES });
   const p1 = motDePasse('Mot de passe (10 caractères au minimum)'), p2 = motDePasse('Confirmer le mot de passe');
+  choixMembre.champ.addEventListener('change', () => {
+    const m = membresInscrits.find(x => String(x.id) === choixMembre.valeur);
+    if (!m) return;
+    nom.valeur = m.nomComplet;
+    identifiant.valeur = identifiantPropose(m, comptes.map(a => a.identifiant));
+  });
 
   const compte = a => {
     const moi = a.id === session.moi.id;
@@ -81,7 +103,8 @@ export async function administrateurs(page) {
   };
 
   page.append(h('header.titre', h('h1', 'Administrateurs')), h('div.comptes', comptes.map(compte)),
-    h('section.bloc', h('h2', 'Ajouter un administrateur'), h('div.formulaire', nom.el, identifiant.el, role.el, p1.el, p2.el),
+    h('section.bloc', h('h2', 'Ajouter un administrateur'), h('p.aide', 'Président, trésorier, secrétaire ou vérificateur : choisissez un membre déjà inscrit, ou écrivez le nom d\'une autre personne.'),
+      h('div.formulaire', choixMembre.el, nom.el, identifiant.el, role.el, p1.el, p2.el),
       h('div.boutons', bouton('Ajouter', async () => {
         await api.Admin.Creer(identifiant.valeur, nom.valeur, Number(role.valeur), verifier(p1, p2)); annoncer(`${nom.valeur} peut maintenant se connecter.`); N.rafraichir();
       }, { genre: 'principal' }))));

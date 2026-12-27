@@ -180,6 +180,22 @@ internal static class ParametresEnBase
 /// <summary>Comptes et mots de passe. Seule l'empreinte PBKDF2 du mot de passe est conservée.</summary>
 public static class Comptes
 {
+    /// <summary>
+    /// Identifiant de connexion proposé pour un membre qui devient administrateur : « prénom.nom » en minuscules,
+    /// sans accents (« Boubacar Diallo » → boubacar.diallo), suivi d'un chiffre s'il est déjà pris.
+    /// </summary>
+    public static string IdentifiantPropose(Membre m, IEnumerable<string> existants)
+    {
+        static string Propre(string t) => string.Concat(Texte.Simplifier(t).Where(c => char.IsAsciiLetterOrDigit(c) || c == ' ' || c == '-')).Replace(' ', '-').Trim('-');
+        var prenom = Propre(m.Prenom.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "");
+        var baseId = string.Join('.', new[] { prenom, Propre(m.Nom) }.Where(x => x != ""));
+        if (baseId == "") baseId = m.Code.ToLowerInvariant();
+        var pris = existants.Select(x => x.ToLowerInvariant()).ToHashSet();
+        var id = baseId;
+        for (var n = 2; pris.Contains(id); n++) id = baseId + n;
+        return id;
+    }
+
     private const int Iterations = 210_000;
     internal const int IterationsActuelles = Iterations;
 
