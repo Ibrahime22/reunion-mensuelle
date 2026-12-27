@@ -2,7 +2,10 @@
 # Met le serveur à jour en une seule commande, sans perdre les données.
 #
 #   cd ~/ReunionMensuelle
-#   ./mettre-a-jour.sh ~/ReunionMensuelle-v6.0.0.zip
+#   ./mettre-a-jour.sh ~/ReunionMensuelle-v6.3.0.zip
+#
+# Le zip peut aussi être celui de GitHub (bouton « Code › Download ZIP », ou
+#   curl -fsSL -o ~/reunion.zip https://github.com/Ibrahime22/reunion-mensuelle/archive/refs/heads/main.zip).
 #
 # 1. sauvegarde la base (copie gardée dans sauvegardes-maj/ sur le serveur) ;
 # 2. garde l'ancienne version du logiciel (ancienne-version.tar.gz) ;
@@ -23,6 +26,9 @@ command -v unzip >/dev/null || erreur "installez unzip : sudo apt install -y unz
 DOMAINE="$(grep -E '^DOMAINE=' .env | cut -d= -f2- | tr -d '"' | tr -d "'")"
 [ -n "$DOMAINE" ] || erreur "DOMAINE est vide dans le fichier .env."
 
+# Docker demande « sudo » si le compte n'est pas dans le groupe docker.
+docker() { if command docker info >/dev/null 2>&1; then command docker "$@"; else sudo docker "$@"; fi; }
+
 QUAND="$(date +%Y-%m-%d-%H%M)"
 mkdir -p sauvegardes-maj
 
@@ -38,9 +44,10 @@ echo "3/5  Installation de la nouvelle version…"
 TEMP="$(mktemp -d)"
 trap 'rm -rf "$TEMP"' EXIT
 unzip -q "$ZIP" -d "$TEMP"
-SOURCE="$TEMP"
-[ -d "$TEMP/ReunionMensuelle" ] && SOURCE="$TEMP/ReunionMensuelle"
-[ -f "$SOURCE/docker-compose.yml" ] || erreur "ce zip ne contient pas le serveur (docker-compose.yml introuvable). Rien n'a été changé."
+# Le logiciel est à la racine du zip, ou dans un dossier (ReunionMensuelle/, reunion-mensuelle-main/ pour GitHub).
+COMPOSE="$(find "$TEMP" -maxdepth 3 -name docker-compose.yml -print | head -n 1)"
+[ -n "$COMPOSE" ] || erreur "ce zip ne contient pas le serveur (docker-compose.yml introuvable). Rien n'a été changé."
+SOURCE="$(dirname "$COMPOSE")"
 for element in "$SOURCE"/* "$SOURCE"/.dockerignore; do
   [ -e "$element" ] || continue
   nom="$(basename "$element")"
