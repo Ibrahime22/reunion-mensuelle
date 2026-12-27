@@ -257,8 +257,12 @@ internal sealed partial class MembreService(Contexte c) : IMembreService
         if (m.Prenom == "" || m.Nom == "") throw new ErreurMetier("Le prénom et le nom sont obligatoires.");
         if (m.Prenom.Length > 80 || m.Nom.Length > 80 || m.NomPere.Length > 120) throw new ErreurMetier("Un des noms est trop long.");
         if (Texte.Chiffres(m.Telephone).Length < 8) throw new ErreurMetier("Le numéro de téléphone est obligatoire (8 chiffres au minimum).");
-        if (m.Quartier == "" || m.Commune == "" || m.Pays == "")
-            throw new ErreurMetier("Le quartier, la commune et le pays sont obligatoires.");
+        if (m.Pays == "") throw new ErreurMetier("Le pays est obligatoire.");
+        m.Pays = ListePays.Normaliser(m.Pays);
+        // En Guinée : quartier et commune. À l'extérieur, la « commune » est la ville ; le quartier est facultatif.
+        if (ListePays.EstGuinee(m.Pays) ? m.Quartier == "" || m.Commune == "" : m.Commune == "")
+            throw new ErreurMetier(ListePays.EstGuinee(m.Pays) ? "Le quartier, la commune et le pays sont obligatoires." : "La ville et le pays sont obligatoires.");
+        if (m.Quartier.Length > 120 || m.Commune.Length > 120 || m.Pays.Length > 80) throw new ErreurMetier("Le quartier, la commune ou le pays est trop long.");
         if (m.Courriel != "" && !System.Net.Mail.MailAddress.TryCreate(m.Courriel, out _))
             throw new ErreurMetier("L'adresse courriel n'est pas valide.");
         if (m.DateInscription > aujourdhui) throw new ErreurMetier("La date d'inscription ne peut pas être dans le futur.");

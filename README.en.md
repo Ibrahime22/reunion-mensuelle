@@ -21,6 +21,9 @@ Complete software for an association that meets every month: members, meetings, 
 - Full record: payments, attendance, fines, loans; message language (French or English)
 - Self-registration through a link sent by WhatsApp or SMS, approved by the committee; profile photo and father's name
 - An account for each member (member ID + password they choose), temporary password issued by the president
+- **Register all members from Excel**: a template with the registration form's fields, every row checked before registering
+- **Members living abroad**: country list with dialling code, city, meeting time in the member's local time, dedicated filter
+- **Printable member list** (PDF or Excel) with attendance, absences and regularity (regular, irregular, often absent)
 
 **Member space (phone)**
 - Home, Dues, Meetings, Documents and Profile tabs; installable on the home screen
@@ -33,11 +36,13 @@ Complete software for an association that meets every month: members, meetings, 
 - The year's meetings created automatically, countdown, live Guinea time
 - Attendance, excused absences, alert after several absences in a row
 - Timed agenda, decisions with owner and due date, minutes as PDF
+- **Full report of each meeting** (PDF): attendance, dues and expenses of the day, cash before and after, decisions and votes
 - QR code attendance (the code changes every 30 seconds)
 - Secret online voting from the phone, show-of-hands votes from the room, board elections
 
 **Money**
 - Monthly dues, arrears, WhatsApp and SMS reminders, PDF receipts
+- **Advance payment** (3, 6 months, a whole year, up to 24 months) with the date of each meeting covered on the receipt
 - Orange Money / Mobile Money reference, refused if it has already been used
 - Real-time cash box, attached invoices, budget by category, year-end forecast
 - Solidarity collections (funeral, wedding, birth), fines, loans with repayment schedule

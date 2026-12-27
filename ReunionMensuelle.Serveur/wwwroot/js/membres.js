@@ -3,7 +3,7 @@ import * as N from './noyau.js';
 import { message } from './messages.js';
 const { h, api, bouton, champ, tableau, etat, argent, annoncer, confirmer, session, aRole, Role } = N;
 
-const memoire = { recherche: '', anciens: false };
+const memoire = { recherche: '', anciens: false, exterieur: false };
 
 export async function membres(page) {
   const peutInscrire = aRole(Role.Secretaire);
@@ -16,15 +16,17 @@ export async function membres(page) {
   });
 
   function filtrer() {
-    const trouves = liste.filter(m => N.contient([m.code, m.nomComplet, m.nomPere, m.telephone, m.telephone.replace(/\D/g, ''), m.quartier, m.commune, m.pays].join(' '), memoire.recherche));
-    compte.textContent = `${trouves.length} ${trouves.length > 1 ? 'membres' : 'membre'}`;
+    const trouves = liste.filter(m => N.contient([m.code, m.nomComplet, m.nomPere, m.telephone, m.telephone.replace(/\D/g, ''), m.quartier, m.commune, m.pays].join(' '), memoire.recherche)
+      && (!memoire.exterieur || !N.estGuinee(m.pays)));
+    const dehors = liste.filter(m => !N.estGuinee(m.pays)).length;
+    compte.textContent = `${trouves.length} ${trouves.length > 1 ? 'membres' : 'membre'}` + (dehors && !memoire.exterieur ? `, dont ${dehors} à l'extérieur du pays` : '');
     resultats.replaceChildren(tableau([
       { t: '', tri: false, v: m => N.photoMembre(m) },
       { t: 'Identifiant', v: m => h('span.code', m.code) },
       { t: 'Nom', v: m => h('a', { href: `#/membres/${m.id}` }, `${m.nom} ${m.prenom}`) },
       { t: 'Numéro', v: m => m.telephone },
       { t: 'Quartier', v: m => m.quartier },
-      { t: 'Commune', v: m => m.commune },
+      { t: 'Commune ou ville', v: m => m.commune },
       { t: 'Pays', s: true, v: m => m.pays },
       { t: 'Cotisation', d: true, v: m => argent(m.cotisationMensuelle) },
       ...(memoire.anciens ? [{ t: 'Situation', v: m => m.dateDepart ? etat('Parti', 'neutre') : etat('Actif', 'bien') }] : [])
@@ -36,12 +38,15 @@ export async function membres(page) {
   filtrer();
 
   page.append(
-    h('header.titre', h('h1', 'Membres'), peutInscrire && h('div.boutons.gauche', bouton('Inviter à s\'inscrire', inviter),
-      h('a.bouton.principal', { href: '#/inscription' }, 'Inscrire un membre'))),
+    h('header.titre', h('h1', 'Membres'), h('div.boutons.gauche', bouton('Imprimer la liste', imprimerListe),
+      peutInscrire && [bouton('Inscrire depuis Excel', importer), bouton('Inviter à s\'inscrire', inviter),
+        h('a.bouton.principal', { href: '#/inscription' }, 'Inscrire un membre')])),
     attente.length > 0 ? inscriptionsEnAttente(attente, liste) : '',
     h('div.outils', recherche, h('label.case', h('input', {
       type: 'checkbox', checked: memoire.anciens, onchange: e => { memoire.anciens = e.target.checked; N.rafraichir(); }
-    }), 'Inclure les anciens')),
+    }), 'Inclure les anciens'), h('label.case', h('input', {
+      type: 'checkbox', checked: memoire.exterieur, onchange: e => { memoire.exterieur = e.target.checked; filtrer(); }
+    }), 'À l\'extérieur du pays')),
     resultats, compte);
 }
 
@@ -53,15 +58,18 @@ function fiche(m) {
     prenom: champ('Prénom', { value: m.prenom, required: true }),
     nomPere: champ(nouveau ? 'Nom du père' : 'Nom du père (conseillé)', { value: m.nomPere ?? '', required: nouveau, maxlength: 120 },
       { aide: 'Distingue deux membres qui portent le même nom.' }),
+    pays: champ('Pays', { value: m.pays, required: true }, { aide: 'Choisissez dans la liste, ou écrivez un autre pays.' }),
     telephone: champ('Numéro de téléphone', { value: m.telephone, type: 'tel', required: true }),
     quartier: champ('Quartier', { value: m.quartier, required: true }),
     commune: champ('Commune', { value: m.commune, required: true }),
-    pays: champ('Pays', { value: m.pays, required: true }),
     courriel: champ('Courriel (facultatif)', { value: m.courriel, type: 'email' }),
     dateInscription: champ('Date d\'inscription', { value: m.dateInscription, type: 'date', min: '2017-01-01', max: N.aujourdhui(), required: true }),
     cotisation: champ(`Cotisation mensuelle (${session.parametres.devise})`, { value: nouveau ? '' : N.nombre(m.cotisationMensuelle), inputmode: 'numeric', required: true },
       { aide: nouveau ? 'Le montant propre à ce membre. Écrivez 0 s\'il est exempté.' : 'Un nouveau montant vaut à partir du mois en cours.' })
   };
+  // Le pays d'abord : il décide de l'indicatif du numéro, et de « Commune » ou « Ville ».
+  N.relierPays({ pays: c.pays.champ, telephone: c.telephone.champ, quartier: c.quartier.champ, commune: c.commune.champ });
+  c.pays.champ.setAttribute('autocomplete', 'off');
   const sansWhatsapp = h('input', { type: 'checkbox', checked: !!m.sansWhatsapp });
   const langue = champ('Langue des messages', { value: m.langue ?? 'fr' }, { choix: [['fr', 'Français'], ['en', 'Anglais']], aide: 'Rappels, invitations, reçus et sa page personnelle.' });
   return {
@@ -121,7 +129,7 @@ export async function dossier(page, id) {
         await api.Membre.SupprimerPhoto(m.id); N.rafraichir();
       }))),
       h('div.identite', h('h1', m.nomComplet), m.nomPere && h('p.aide', `Fils ou fille de ${m.nomPere}`),
-        h('p.aide', h('span.code', m.code), `, ${m.telephone}, ${m.quartier}, ${m.commune}, ${m.pays}`),
+        h('p.aide', h('span.code', m.code), `, ${m.telephone}, ${[m.quartier, m.commune, m.pays].filter(Boolean).join(', ')}`),
         h('p.aide', `Inscription : ${N.dateLongue(m.dateInscription)}`, m.dateDepart && `. Départ : ${N.dateLongue(m.dateDepart)}`),
         !m.dateDepart && h('p.aide', m.aCompte ? etat('Compte activé', 'bien') : etat('Compte pas encore activé', 'neutre')))),
     h('dl.registre',
@@ -132,7 +140,7 @@ export async function dossier(page, id) {
       amendes.some(a => a.due) && h('div', h('dt', 'Amendes dues'), h('dd.mal', argent(amendes.filter(a => a.due).reduce((t, a) => t + a.montant, 0)))),
       prets.some(p => p.reste > 0) && h('div', h('dt', 'Prêt à rembourser'), h('dd', argent(prets.reduce((t, p) => t + p.reste, 0))))),
     N.onglets([
-      ['Cotisations', () => h('div', encaisse && reglerPeriode(m, dus), tableau([
+      ['Cotisations', () => h('div', encaisse && reglerPeriode(m, dus, compte), tableau([
         { t: 'Mois', v: l => N.MOIS[l.mois - 1] + ' ' + l.annee },
         { t: 'À payer', d: true, v: l => argent(l.du) },
         { t: 'Payé', d: true, v: l => argent(l.paye) },
@@ -240,27 +248,69 @@ export const etatCotisation = s => etat(s, { 'Payée': 'bien', 'Partielle': 'moy
 
 const recu = (m, versements) => N.document_(`recu/${m.id}?versements=${versements.map(v => v.id).join(',')}`, `recu-${String(versements[0].id).padStart(6, '0')}-${m.code}.pdf`);
 
-function reglerPeriode(m, dus) {
+function reglerPeriode(m, dus, compte = []) {
   const ici = N.aujourdhui().slice(0, 7), debut = session.parametres.premiereUtilisation.slice(0, 7);
-  const premier = dus[0] ? `${dus[0].annee}-${String(dus[0].mois).padStart(2, '0')}` : ici;
+  const iso = l => `${l.annee}-${String(l.mois).padStart(2, '0')}`;
+  // Le premier mois à payer : le plus ancien retard, sinon le mois qui suit le dernier mois payé (peut-être déjà payé d'avance).
+  const payes = compte.filter(l => l.reste === 0 && l.paye > 0).map(iso).sort();
+  const apresPayes = payes.length && payes.at(-1) >= ici ? payes.at(-1) : null;
   // Deux listes plutôt qu'un champ « mois », que Safari et Firefox sur ordinateur ne proposent pas.
   const choix = [];
   for (let [a, x] = debut.split('-').map(Number); `${a}-${String(x).padStart(2, '0')}` <= `${Number(ici.slice(0, 4)) + 2}-${ici.slice(5)}`; x === 12 ? (a++, x = 1) : x++)
     choix.push([`${a}-${String(x).padStart(2, '0')}`, `${N.MOIS[x - 1]} ${a}`]);
-  const de = champ('Du mois de', { value: premier }, { choix }), a = champ('Au mois de', { value: ici }, { choix });
+  const plus = (texte, n) => { const [a, x] = texte.split('-').map(Number), t = a * 12 + x - 1 + n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; };
+  const premier = dus[0] ? iso(dus[0]) : apresPayes ? plus(apresPayes, 1) : ici;
+  const anneeSuivante = Number(ici.slice(0, 4)) + 1;
+  const de = champ('Du mois de', { value: premier }, { choix }), a = champ('Au mois de', { value: premier > ici ? premier : ici }, { choix });
+  const duree = champ('Durée', { value: '' }, { choix: [['', 'Choisir les mois'], ['1', '1 mois'], ['2', '2 mois'], ['3', '3 mois'], ['4', '4 mois'], ['6', '6 mois'],
+    ['12', '12 mois'], [`a${anneeSuivante}`, `Toute l'année ${anneeSuivante}`], ['24', '24 mois']] });
   const date = champ('Payé le', { type: 'date', value: N.aujourdhui(), max: N.aujourdhui() });
   const mode = champ('Mode', {}, { choix: N.MODES.map(x => [x, x]) });
   const reference = champ('Référence (facultatif)', { placeholder: 'Ex. : PP241223.1530.A12345', maxlength: 60 });
+  const reunions = h('div.reunions-couvertes', { 'aria-live': 'polite' });
   const montrer = () => { reference.el.hidden = mode.valeur === 'Comptant'; };
   mode.champ.addEventListener('change', montrer); montrer();
-  return h('section.bloc', h('h2', 'Encaisser un ou plusieurs mois complets'), h('div.ligne', de.el, a.el, date.el, mode.el, reference.el,
+  // Les réunions couvertes par le paiement, avec leur date (une réunion déplacée garde sa nouvelle date).
+  const calendrier = new Map();
+  const dateReunion = async iso => {
+    const annee = Number(iso.slice(0, 4));
+    if (!calendrier.has(annee)) calendrier.set(annee, api.Reunion.ListerAnnee(annee).catch(() => []));
+    return (await calendrier.get(annee)).find(r => r.date.slice(0, 7) === iso)?.date;
+  };
+  const apercu = async () => {
+    if (de.valeur > a.valeur) { reunions.replaceChildren(h('p.mal', 'Le premier mois doit être avant le dernier.')); return; }
+    const mois = [];
+    for (let x = de.valeur; x <= a.valeur && mois.length < 36; x = plus(x, 1)) mois.push(x);
+    const aPayer = mois.filter(x => { const l = dus.find(d => `${d.annee}-${String(d.mois).padStart(2, '0')}` === x); return l || x > ici; });
+    const dates = await Promise.all(mois.map(dateReunion));
+    const montant = aPayer.reduce((t, x) => t + (dus.find(d => `${d.annee}-${String(d.mois).padStart(2, '0')}` === x)?.reste ?? m.cotisationMensuelle), 0);
+    reunions.replaceChildren(
+      h('p', h('strong', `${mois.length} ${mois.length > 1 ? 'réunions' : 'réunion'}`), ` : environ ${argent(montant)}`,
+        dates[0] && dates.at(-1) ? `, de celle du ${N.dateLongue(dates[0])} à celle du ${N.dateLongue(dates.at(-1))}.` : '.'),
+      h('details', h('summary', 'Voir chaque réunion'), h('ul.liste', mois.map((x, i) => h('li', `${N.moisAnnee(Number(x.slice(0, 4)), Number(x.slice(5)))} : réunion du ${dates[i] ? N.dateLongue(dates[i]) : '…'}`)))));
+  };
+  duree.champ.addEventListener('change', () => {
+    const v = duree.valeur;
+    if (!v) return;
+    const [debutChoisi, fin] = v.startsWith('a') ? [`${v.slice(1)}-01`, `${v.slice(1)}-12`] : [premier, plus(premier, Number(v) - 1)];
+    for (const [c, x] of [[de, debutChoisi], [a, fin]]) {
+      if (![...c.champ.options].some(o => o.value === x)) c.champ.append(h('option', { value: x }, N.moisAnnee(Number(x.slice(0, 4)), Number(x.slice(5)))));
+      c.valeur = x;
+    }
+    apercu();
+  });
+  for (const c of [de, a]) c.champ.addEventListener('change', () => { duree.valeur = ''; apercu(); });
+  apercu();
+  return h('section.bloc', h('h2', 'Encaisser un ou plusieurs mois, même d\'avance'), h('div.ligne', duree.el, de.el, a.el, date.el, mode.el, reference.el,
     bouton('Encaisser', async () => {
       const faits = await api.Cotisation.EncaisserPeriode(m.id, de.valeur + '-01', a.valeur + '-01', date.valeur, mode.valeur, mode.valeur === 'Comptant' ? '' : reference.valeur);
       const total = argent(faits.reduce((t, v) => t + v.montant, 0));
-      if (await confirmer('Paiement enregistré', `${total} pour ${faits.length} mois.`, 'Créer le reçu')) await recu(m, faits);
+      const derniere = await dateReunion(faits.map(v => `${v.annee}-${String(v.mois).padStart(2, '0')}`).sort().at(-1));
+      if (await confirmer('Paiement enregistré', `${total} pour ${faits.length} mois.${derniere ? `\n${m.nomComplet} a payé jusqu'à la réunion du ${N.dateLongue(derniere)}.` : ''}`, 'Créer le reçu')) await recu(m, faits);
       N.rafraichir();
     }, { genre: 'principal' })),
-    h('p.aide', 'Pour Orange Money ou Mobile Money, recopiez la référence de la transaction (dans le SMS de confirmation) : une même référence ne peut pas être encaissée deux fois.'));
+    reunions,
+    h('p.aide', 'Pour payer d\'avance, choisissez une durée ou les mois : le reçu indique la date de chaque réunion couverte. Pour Orange Money ou Mobile Money, recopiez la référence de la transaction (dans le SMS de confirmation) : une même référence ne peut pas être encaissée deux fois.'));
 }
 
 function modifier(m) {
@@ -336,6 +386,61 @@ function pageDuMembre(m) {
 // ---------- Inscription par lien ----------
 
 /** Crée un lien d'inscription et l'envoie par WhatsApp ou par SMS à la personne invitée. */
+/** Liste des membres à imprimer (PDF) ou à ouvrir dans Excel, avec présences, absences et assiduité. */
+async function imprimerListe() {
+  const actuelle = N.annee(N.aujourdhui()), premiere = N.annee(session.parametres.premiereUtilisation);
+  const periode = champ('Présences', { value: String(actuelle) }, {
+    choix: [...Array.from({ length: actuelle - premiere + 1 }, (_, i) => [String(actuelle - i), `En ${actuelle - i}`]), ['0', 'Depuis le début']]
+  });
+  const format = champ('Format', { value: 'pdf' }, { choix: [['pdf', 'PDF, à imprimer'], ['xlsx', 'Excel, avec toutes les coordonnées']] });
+  if (!await N.formulaire('Imprimer la liste des membres', [
+    h('p.aide', 'Chaque membre inscrit, avec ses présences, ses absences excusées ou non, son taux de présence et son assiduité : régulier (80 % ou plus), irrégulier (50 à 79 %) ou souvent absent.'),
+    periode.el, format.el], 'Télécharger')) return;
+  const nom = `liste-membres-${periode.valeur === '0' ? 'depuis-le-debut' : periode.valeur}.${format.valeur}`;
+  await N.document_(`liste-membres?annee=${periode.valeur}&format=${format.valeur}`, nom);
+}
+
+const lireOctets = f => new Promise((ok, non) => {
+  const l = new FileReader();
+  l.onload = () => ok(String(l.result).split(',')[1] ?? '');
+  l.onerror = non;
+  l.readAsDataURL(f);
+});
+
+/** Inscrire plusieurs membres d'un coup : modèle Excel à remplir, vérification ligne par ligne, puis inscription. */
+async function importer() {
+  const fichier = h('input', { type: 'file', accept: '.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv', 'aria-label': 'Fichier Excel des membres' });
+  if (!await N.formulaire('Inscrire depuis Excel', [
+    h('ol.etapes',
+      h('li', 'Téléchargez le modèle : il a les mêmes champs que le formulaire d\'inscription.'),
+      h('li', 'Remplissez une ligne par membre, puis enregistrez le fichier.'),
+      h('li', 'Choisissez-le ici : le logiciel vérifie chaque ligne avant d\'inscrire.')),
+    h('div.boutons.gauche', bouton('Télécharger le modèle', () => N.document_('modele-inscription', 'modele-inscription-membres.xlsx'))),
+    h('div.champ', h('label', 'Fichier rempli (.xlsx ou .csv)'), fichier)], 'Vérifier le fichier')) return;
+  if (!fichier.files?.[0]) throw new N.Erreur('Choisissez le fichier Excel rempli.');
+  const octets = await lireOctets(fichier.files[0]);
+  const lignes = await api.Membre.LireImport(octets);
+  const bonnes = lignes.filter(l => !l.erreur), mauvaises = lignes.length - bonnes.length;
+  const apercu = tableau([
+    { t: 'Ligne', d: true, v: l => String(l.ligne) },
+    { t: 'Membre', v: l => l.nomComplet || '–' },
+    { t: 'Téléphone', s: true, v: l => l.telephone },
+    { t: 'Lieu', s: true, v: l => [l.commune, l.pays].filter(Boolean).join(', ') },
+    { t: 'Vérification', v: l => l.erreur ? h('span.mal', l.erreur) : etat('Prêt', 'bien') }
+  ], [...lignes].sort((a, b) => (b.erreur ? 1 : 0) - (a.erreur ? 1 : 0) || a.ligne - b.ligne));
+  if (!bonnes.length) {
+    await N.formulaire('Aucune ligne à inscrire', [h('p.aide', 'Corrigez ces lignes dans le fichier, enregistrez-le, puis importez-le de nouveau.'), h('div.apercu-import', apercu)], 'Compris');
+    return;
+  }
+  if (!await N.formulaire(`${bonnes.length} ${bonnes.length > 1 ? 'membres prêts' : 'membre prêt'} à inscrire`, [
+    h('p.aide', mauvaises ? `${mauvaises} ${mauvaises > 1 ? 'lignes ont' : 'ligne a'} une erreur et ne ${mauvaises > 1 ? 'seront' : 'sera'} pas ${mauvaises > 1 ? 'inscrites' : 'inscrite'}. Vous pourrez les corriger dans le fichier et l'importer de nouveau : les membres déjà inscrits ne le seront pas deux fois.`
+      : 'Toutes les lignes sont correctes. Chaque membre recevra son identifiant.'),
+    h('div.apercu-import', apercu)], `Inscrire ${bonnes.length} ${bonnes.length > 1 ? 'membres' : 'membre'}`)) return;
+  const nombre = await api.Membre.Importer(octets);
+  annoncer(`${nombre} ${nombre > 1 ? 'membres inscrits' : 'membre inscrit'}.`);
+  N.rafraichir();
+}
+
 async function inviter() {
   const nom = champ('Nom de la personne (facultatif)', { autocomplete: 'off' });
   const telephone = champ('Numéro de téléphone', { type: 'tel', placeholder: '+224 6xx xx xx xx' });

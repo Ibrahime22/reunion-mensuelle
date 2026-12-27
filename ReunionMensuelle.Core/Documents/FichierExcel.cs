@@ -68,7 +68,7 @@ public sealed class FichierExcel
         var x = new StringBuilder($"<worksheet xmlns=\"{ns}\"><sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews><cols>");
         for (var c = 0; c < entetes.Length; c++)
         {
-            var largeur = Math.Clamp(lignes.Select(l => Convert.ToString(l[c], CultureInfo.InvariantCulture)?.Length ?? 0).Append(entetes[c].Length).Max() + 3, 10, 60);
+            var largeur = Math.Clamp(lignes.Select(l => c < l.Length ? Convert.ToString(l[c], CultureInfo.InvariantCulture)?.Length ?? 0 : 0).Append(entetes[c].Length).Max() + 3, 10, 60);
             x.Append($"<col min=\"{c + 1}\" max=\"{c + 1}\" width=\"{largeur}\" customWidth=\"1\"/>");
         }
         x.Append("</cols><sheetData><row>");

@@ -51,6 +51,12 @@ public interface IMembreService
     List<CorrectionDemandee> ListerCorrections();
     [Reserve(Role.Secretaire)] void AccepterCorrection(long id);
     [Reserve(Role.Secretaire)] void RefuserCorrection(long id, string motif);
+
+    // ---------- Version 6.3 ----------
+    /// <summary>Lit le fichier Excel d'inscription (modèle du logiciel) et vérifie chaque ligne, sans rien enregistrer.</summary>
+    List<LigneImport> LireImport(byte[] fichier);
+    /// <summary>Inscrit d'un coup les lignes sans erreur du fichier Excel. Renvoie le nombre de membres inscrits.</summary>
+    [Reserve(Role.Secretaire)] int Importer(byte[] fichier);
 }
 
 public interface IReunionService

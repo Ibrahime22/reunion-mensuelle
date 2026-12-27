@@ -435,7 +435,11 @@ public sealed class ReglesTests
         Assert.Equal("224620112233", Texte.NumeroInternational("+224 620 11 22 33", "Canada"));
         Assert.Equal("224620112233", Texte.NumeroInternational("00224620112233", ""));
         Assert.Equal("18195550100", Texte.NumeroInternational("(819) 555-0100", "Canada"));
-        Assert.Null(Texte.NumeroInternational("620112233", "France"));
+        Assert.Equal("33612345678", Texte.NumeroInternational("06 12 34 56 78", "France"));
+        Assert.Equal("33612345678", Texte.NumeroInternational("06 12 34 56 78", "france"));
+        Assert.Equal("221771234567", Texte.NumeroInternational("77 123 45 67", "Sénégal"));
+        Assert.Null(Texte.NumeroInternational("620112233", "Atlantide"));
+        Assert.Null(Texte.NumeroInternational("6201", "Guinée"));
     }
     // ---------- Version 4 ----------
 
@@ -1078,5 +1082,126 @@ public sealed class ReglesTests
         Assert.Equal(2, avis.Count);
         Assert.All(avis, a => Assert.Null(a.MembreId)); // pour tous les membres
         Assert.Empty(Avis()); // envoyés une seule fois
+    }
+
+    // ---------- Version 6.3 ----------
+
+    /// <summary>Texte d'un PDF du logiciel (les lignes y sont écrites en hexadécimal, encodage WinAnsi).</summary>
+    private static string TextePdf(byte[] pdf) => string.Join(" ", System.Text.RegularExpressions.Regex.Matches(Encoding.Latin1.GetString(pdf), "<([0-9A-F]+)> Tj")
+        .Select(m => Encoding.Latin1.GetString(Convert.FromHexString(m.Groups[1].Value))));
+
+    private static byte[] Classeur(params object?[][] lignes) => new FichierExcel().Feuille("Membres", ModeleInscription.Colonnes, lignes).Produire();
+
+    [Fact]
+    public void Le_fichier_excel_inscrit_plusieurs_membres_avec_les_regles_du_formulaire()
+    {
+        Inscrire("Ibrahima", new(2020, 1, 1)); // téléphone 620000001
+        var fichier = Classeur(
+            ["Boubacar", "Diallo", "Elhadj Mamadou Lamine Diallo", "620 11 22 33", "Guinée", "Soloprimo", "Ratoma", "", "2018-03-04", "20000", "", ""],
+            ["Aboubacar", "Diallo", "Elhadj Mamadou Lamine Diallo", "06 12 34 56 78", "france", "", "Paris", "a@exemple.org", "", "20 000", "en", "oui"],
+            ["Mamadou Aliou", "Diallo", "", "621 00 00 00", "Guinée", "Soloprimo", "Ratoma", "", "", "20000", "", ""],
+            ["Alpha", "Barry", "Thierno Barry", "+224 620 000 001", "Guinée", "Koloma", "Ratoma", "", "", "20000", "", ""],
+            ["Oumar", "Bah", "Saïdou Bah", "622 33 44 55", "Guinée", "", "Ratoma", "", "", "15000", "", ""],
+            [],
+            ["Fatou", "Camara", "Ibrahima Camara", "622 33 44 55", "Sénégal", "", "Dakar", "", "", "abc", "", ""]);
+        var lignes = _s.Membres.LireImport(fichier);
+        Assert.Equal(6, lignes.Count);
+        Assert.Equal(2, lignes.Count(l => l.Valide));
+        Assert.Contains("père", lignes[2].Erreur);
+        Assert.Contains("Déjà inscrit avec ce numéro", lignes[3].Erreur);
+        Assert.Contains("quartier", lignes[4].Erreur);
+        Assert.Contains("montant", lignes[5].Erreur.ToLowerInvariant());
+        Assert.Equal(8, lignes[5].Ligne); // numéro de ligne dans Excel (titres en ligne 1, une ligne vide sautée)
+        Refuse(() => Pour(Role.Tresorier).Membres.Importer(fichier));
+        Assert.Equal(2, _s.Membres.Importer(fichier));
+        var aboubacar = _s.Membres.Lister(false).Single(m => m.Prenom == "Aboubacar");
+        Assert.Equal(("+33612345678", "France", "Paris", "en", true), (aboubacar.Telephone, aboubacar.Pays, aboubacar.Commune, aboubacar.Langue, aboubacar.SansWhatsapp));
+        Assert.Equal(new DateOnly(2018, 3, 4), _s.Membres.Lister(false).Single(m => m.Prenom == "Boubacar").DateInscription);
+        Assert.Equal(_s.Aujourdhui, aboubacar.DateInscription);
+        // Importer deux fois le même fichier n'inscrit personne deux fois.
+        Refuse(() => _s.Membres.Importer(fichier));
+        Assert.Equal(3, _s.Membres.Lister(false).Count);
+        Assert.Contains(_s.Admins.LireJournal(""), j => j.Action == "Inscription depuis Excel");
+        // Le modèle vide se relit, et un fichier CSV (séparateur ;) est accepté aussi.
+        Refuse(() => _s.Membres.LireImport(ModeleInscription.Produire(_s.Admins.LireParametres())));
+        var csv = Encoding.UTF8.GetBytes("Prénom;Nom;Nom du père;Téléphone;Pays;Quartier;Commune ou ville;Cotisation mensuelle\r\nAwa;Sow;Amadou Sow;628 00 00 00;Guinée;Kipé;Ratoma;\"25 000\"\r\n");
+        Assert.True(_s.Membres.LireImport(csv).Single().Valide);
+        Refuse(() => _s.Membres.LireImport(Encoding.UTF8.GetBytes("n'importe quoi")));
+    }
+
+    [Fact]
+    public void Un_membre_a_l_exterieur_a_une_ville_et_un_quartier_facultatif()
+    {
+        var m = Fiche("Aboubacar");
+        (m.Pays, m.Quartier, m.Commune, m.Telephone) = ("canada", "", "Gatineau", "(819) 555-0100");
+        var inscrit = _s.Membres.Enregistrer(m);
+        Assert.Equal("Canada", inscrit.Pays);
+        Assert.Equal("18195550100", Texte.NumeroInternational(inscrit.Telephone, inscrit.Pays));
+        var g = Fiche("Boubacar", telephone: "620000002");
+        g.Quartier = "";
+        Refuse(() => _s.Membres.Enregistrer(g)); // en Guinée, le quartier reste obligatoire
+        var sansVille = Fiche("Mamadou", telephone: "620000003");
+        (sansVille.Pays, sansVille.Commune) = ("France", "");
+        Refuse(() => _s.Membres.Enregistrer(sansVille));
+        Assert.Equal("33", ListePays.Indicatif("FRANCE"));
+        Assert.True(ListePays.EstGuinee("guinee conakry"));
+    }
+
+    [Fact]
+    public void Un_paiement_d_avance_indique_les_reunions_couvertes()
+    {
+        var awa = Inscrire("Awa", new(2026, 1, 1));
+        _s.Cotisations.VerserPeriode(awa.Id, new(2026, 1, 1), new(2026, 12, 1), new(2026, 12, 6), "Comptant");
+        var jeton = _s.Membres.CreerLien(awa.Id);
+        Assert.Null(EspaceMembre.Lire(_bd, jeton, () => _maintenant)!.PayeJusquA); // à jour, mais rien d'avance
+        var avance = _s.Cotisations.EncaisserPeriode(awa.Id, new(2027, 1, 1), new(2027, 12, 1), new(2026, 12, 20), "Orange Money", "PP261220.1000.A01");
+        Assert.Equal(12, avance.Count);
+        var page = EspaceMembre.Lire(_bd, jeton, () => _maintenant)!;
+        Assert.Equal(new DateOnly(2027, 12, 5), page.PayeJusquA);
+        Assert.Equal(new DateOnly(2027, 1, 3), page.DatesReunions!["2027-01"]);
+        // Une réunion déplacée garde sa nouvelle date sur le reçu.
+        _s.Reunions.Deplacer(_s.Reunions.ListerAnnee(2027)[1].Id, new(2027, 2, 14));
+        var dates = DocumentsReunion.DatesReunions(_s);
+        Assert.Equal(new DateOnly(2027, 2, 14), dates(2027, 2));
+        var pdf = TextePdf(EspaceMembre.Recu(_bd, jeton, avance[0].Id, () => _maintenant)!);
+        Assert.Contains("couvre 12 réunions", pdf);
+        Assert.Contains("14 février 2027", pdf);
+    }
+
+    [Fact]
+    public void Le_rapport_de_reunion_et_la_liste_des_membres_donnent_les_presences()
+    {
+        var awa = Inscrire("Awa", new(2026, 1, 1));
+        var binta = Inscrire("Binta", new(2026, 1, 1), nom: "Barry");
+        foreach (var mois in new[] { 9, 10, 11 })
+        {
+            var r = Reunion(mois);
+            _s.Reunions.DefinirPresence(r.Id, awa.Id, StatutPresence.Present, "");
+            _s.Reunions.DefinirPresence(r.Id, binta.Id, mois == 9 ? StatutPresence.Present : mois == 10 ? StatutPresence.Excuse : StatutPresence.Absent, mois == 10 ? "Voyage" : "");
+            _s.Reunions.Terminer(r.Id);
+        }
+        var stats = DocumentsReunion.StatistiquesMembres(_s, 2026);
+        var a = stats.Single(x => x.Membre.Id == awa.Id);
+        var b = stats.Single(x => x.Membre.Id == binta.Id);
+        Assert.Equal((3, 0, 0, "Régulier"), (a.Presents, a.Excuses, a.Absents, a.Assiduite));
+        Assert.Equal((1, 1, 1, "Souvent absent"), (b.Presents, b.Excuses, b.Absents, b.Assiduite));
+        Assert.Equal("Pas encore de réunion", DocumentsReunion.StatistiquesMembres(_s, 2025).First().Assiduite);
+        var novembre = Reunion(11);
+        _s.Cotisations.VerserPeriode(awa.Id, new(2026, 11, 1), new(2027, 2, 1), novembre.Date, "Comptant");
+        _s.Caisse.AjouterOperation(novembre.Date, false, "Location des chaises", 50_000m, "Location de salle");
+        _s.Reunions.Rouvrir(novembre.Id);
+        _s.Reunions.AjouterPoint(novembre.Id, "Forage", 20);
+        _s.Reunions.Terminer(novembre.Id);
+        var rapport = TextePdf(DocumentsReunion.RapportReunion(_s, novembre.Id));
+        Assert.Contains("Location des chaises", rapport);
+        Assert.Contains("Forage", rapport);
+        Assert.StartsWith("%PDF", Encoding.ASCII.GetString(DocumentsReunion.RapportReunion(_s, novembre.Id, "en")[..4]));
+        var liste = TextePdf(DocumentsReunion.ListeMembres(_s, 0));
+        Assert.Contains("Binta Barry", liste);
+        var xlsx = DocumentsReunion.ClasseurMembres(_s, 2026);
+        var relu = LecteurExcel.Lire(xlsx);
+        Assert.Equal("Identifiant", relu[0][0]);
+        Assert.Equal(3, relu.Count);
+        Assert.Contains(relu, l => l.Contains("Souvent absent"));
     }
 }

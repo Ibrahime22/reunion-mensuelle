@@ -88,7 +88,8 @@ public static class Texte
 
     /// <summary>
     /// Numéro au format international sans « + », ou null s'il n'est pas reconnu.
-    /// Sans indicatif, un numéro de 9 chiffres en Guinée reçoit 224 et un numéro de 10 chiffres au Canada ou aux États-Unis reçoit 1.
+    /// Sans indicatif, un numéro de 9 chiffres en Guinée reçoit 224 ; ailleurs, l'indicatif du pays du membre est ajouté
+    /// (France « 06 12 34 56 78 » devient 33612345678 ; Canada « (819) 555-0100 » devient 18195550100).
     /// </summary>
     public static string? NumeroInternational(string telephone, string pays)
     {
@@ -96,10 +97,14 @@ public static class Texte
         var brut = telephone.Trim();
         if (brut.StartsWith('+')) return chiffres.Length is >= 8 and <= 15 ? chiffres : null;
         if (brut.StartsWith("00", StringComparison.Ordinal)) return chiffres.Length is >= 10 and <= 17 ? chiffres[2..] : null;
-        var p = Simplifier(pays);
-        if (p is "guinee" or "guinee conakry" or "" && chiffres.Length == 9) return "224" + chiffres;
-        if (p is "guinee" or "guinee conakry" && chiffres.Length == 12 && chiffres.StartsWith("224", StringComparison.Ordinal)) return chiffres;
-        if (p is "canada" or "etats-unis" or "usa" && chiffres.Length == 10) return "1" + chiffres;
-        return null;
+        if (ListePays.EstGuinee(pays))
+            return chiffres.Length == 9 ? "224" + chiffres
+                : chiffres.Length == 12 && chiffres.StartsWith("224", StringComparison.Ordinal) ? chiffres : null;
+        if (ListePays.Indicatif(pays) is not { } indicatif) return null;
+        if (chiffres.StartsWith(indicatif, StringComparison.Ordinal) && chiffres.Length - indicatif.Length is >= 8 and <= 11 && indicatif != "1")
+            return chiffres;
+        var local = indicatif == "1" ? chiffres : chiffres.TrimStart('0');
+        if (indicatif == "1") return local.Length == 10 ? "1" + local : local.Length == 11 && local[0] == '1' ? local : null;
+        return local.Length is >= 7 and <= 11 && indicatif.Length + local.Length <= 15 ? indicatif + local : null;
     }
 }

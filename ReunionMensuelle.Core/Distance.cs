@@ -13,7 +13,7 @@ namespace ReunionMensuelle.Core;
 public static class Protocole
 {
     /// <summary>À augmenter quand une interface change, pour refuser les logiciels trop anciens.</summary>
-    public const string Version = "8";
+    public const string Version = "9";
     public const string EnTeteVersion = "X-Reunion-Version";
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { IgnoreReadOnlyProperties = true };
 

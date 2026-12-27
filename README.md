@@ -21,6 +21,9 @@ Logiciel complet pour gérer une association qui se réunit chaque mois : membre
 - Dossier complet : paiements, présences, amendes, prêts ; langue des messages (français ou anglais)
 - Inscription par lien envoyé par WhatsApp ou SMS, validée par le bureau ; photo de profil et nom du père
 - Compte de chaque membre (identifiant + mot de passe choisi), mot de passe provisoire donné par le président
+- **Inscription de tous les membres depuis Excel** : modèle avec les champs du formulaire, chaque ligne vérifiée avant l'inscription
+- **Membres à l'extérieur du pays** : liste des pays avec indicatif, ville, heure de la réunion à l'heure locale, filtre dédié
+- **Liste imprimable des membres** (PDF ou Excel) avec présences, absences et assiduité (régulier, irrégulier, souvent absent)
 
 **Espace du membre (téléphone)**
 - Onglets Accueil, Cotisations, Réunions, Documents, Profil ; application installable sur l'écran d'accueil
@@ -33,11 +36,13 @@ Logiciel complet pour gérer une association qui se réunit chaque mois : membre
 - Réunions de l'année créées automatiquement, compte à rebours, heure de Guinée en direct
 - Présences, absences excusées, alerte après plusieurs absences de suite
 - Ordre du jour minuté, décisions avec responsable et échéance, procès-verbal PDF
+- **Rapport complet de chaque réunion** (PDF) : présences, cotisations et dépenses du jour, caisse avant et après, décisions et votes
 - Émargement par code QR (le code change toutes les 30 secondes)
 - Vote secret en ligne depuis le téléphone, voix de la salle, élection du bureau
 
 **Argent**
 - Cotisations mois par mois, retards, rappels WhatsApp et SMS, reçus PDF
+- **Paiement d'avance** (3, 6 mois, toute l'année, jusqu'à 24 mois) avec la date de chaque réunion couverte sur le reçu
 - Référence Orange Money / Mobile Money, refusée si elle a déjà servi
 - Caisse en temps réel, factures jointes, budget par catégorie, prévision de fin d'année
 - Collectes de solidarité (décès, mariage, naissance), amendes, prêts avec échéancier

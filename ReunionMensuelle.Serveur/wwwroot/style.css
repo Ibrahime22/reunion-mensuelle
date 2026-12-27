@@ -410,3 +410,14 @@ body:has(.barre-onglets) .annonce { z-index: 30; bottom: calc(5.5rem + env(safe-
 .changements { border-collapse: collapse; font-size: .95rem; } .changements th, .changements td { text-align: left; padding: .25rem .9rem .25rem 0; border-bottom: 1px solid var(--grille); }
 .changements thead th { color: var(--encre-douce); font-weight: 600; }
 .changements { width: auto; }
+
+/* Version 6.3 : paiement d'avance (réunions couvertes) */
+.apercu-paiement small { display: block; margin-top: .2rem; color: var(--encre-douce); }
+.reunions-couvertes { margin: .4rem 0 .2rem; padding: .55rem .8rem; border-radius: 10px; background: var(--survol); }
+.reunions-couvertes:empty { display: none; }
+.reunions-couvertes p { margin: 0; }
+.reunions-couvertes details { margin-top: .3rem; }
+.reunions-couvertes ul { margin: .3rem 0 0; }
+/* Aperçu de l'inscription depuis Excel : une fenêtre plus large, la liste défile */
+dialog:has(.apercu-import) { width: min(56rem, calc(100vw - 2rem)); }
+.apercu-import { max-height: 55vh; overflow: auto; }

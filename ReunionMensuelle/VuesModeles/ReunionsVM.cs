@@ -102,6 +102,7 @@ public sealed class ReunionsVM : Page
         AjouterPointCommande = Cmd(AjouterPoint);
         SupprimerPointCommande = Cmd<PointVM>(SupprimerPoint);
         ProcesVerbalCommande = Cmd(ProcesVerbal);
+        RapportCommande = Cmd(() => Dialogue.EnregistrerFichier($"rapport-reunion-{Calendrier.DateCourte(_selection!.Reunion.Date)}.pdf", DocumentsReunion.RapportReunion(Services, Id), true));
         InvitationCommande = Cmd(CopierInvitation);
         CourrielCommande = Cmd(Courriel);
     }
@@ -118,6 +119,8 @@ public sealed class ReunionsVM : Page
     public ICommand AjouterPointCommande { get; }
     public ICommand SupprimerPointCommande { get; }
     public ICommand ProcesVerbalCommande { get; }
+    /// <summary>Rapport complet : présences, argent du jour, caisse, décisions et votes.</summary>
+    public ICommand RapportCommande { get; }
     public ICommand InvitationCommande { get; }
     public ICommand CourrielCommande { get; }
 

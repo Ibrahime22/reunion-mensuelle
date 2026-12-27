@@ -1,5 +1,19 @@
 # Historique des versions
 
+## 6.3.0 — décembre 2026
+
+- **Inscription depuis Excel** : modèle à télécharger avec exactement les champs du formulaire, réimport avec vérification de chaque ligne (champs obligatoires, doublons, dates, montants) ; les lignes correctes sont inscrites d'un coup, les autres sont signalées. Fichiers .xlsx (Excel, LibreOffice, Google Sheets) et .csv
+- **Paiement d'avance** : durées toutes prêtes (1 à 24 mois, toute l'année suivante), date de chaque réunion couverte à l'écran et sur le reçu, « payé jusqu'à la réunion du … » dans l'espace du membre
+- **Membres à l'extérieur du pays** : liste de 51 pays avec indicatif ajouté au numéro (WhatsApp et SMS), ville au lieu de commune, quartier facultatif, heure de la réunion à l'heure locale du membre, filtre « À l'extérieur du pays »
+- **Rapport complet de chaque réunion** (PDF) : présences, absents et motifs, cotisations encaissées ce jour-là (dont l'avance), cotisations du mois et retards, amendes, dons, autres dépenses, caisse avant et après, points, décisions et votes, signatures
+- **Liste des membres imprimable** (PDF ou Excel) : présences, absences excusées ou non, taux de présence et assiduité (régulier 80 % et plus, irrégulier, souvent absent), par année ou depuis le début
+- Version Windows au même niveau ; protocole 9
+
+### Qualité
+
+- 63 tests des règles (xUnit)
+- 103 étapes de parcours dans le navigateur (Playwright)
+
 ## 6.2.0 — décembre 2026
 
 ### Espace du membre, version professionnelle

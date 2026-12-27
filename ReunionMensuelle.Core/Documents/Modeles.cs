@@ -1,7 +1,7 @@
 namespace ReunionMensuelle.Core;
 
 /// <summary>Contenu des documents remis aux membres.</summary>
-public static class DocumentsReunion
+public static partial class DocumentsReunion
 {
     public static byte[] ProcesVerbal(Parametres p, Reunion reunion, IReadOnlyList<LignePresence> presences, IReadOnlyList<PointDebattu> points,
         IReadOnlyList<Vote>? votes = null, string langue = "fr")
@@ -53,22 +53,45 @@ public static class DocumentsReunion
         return pdf.Produire();
     }
 
-    public static byte[] Recu(Parametres p, Membre membre, IReadOnlyList<Versement> versements, string langue = "fr")
+    /// <summary>
+    /// Date de la réunion de chaque mois (« dateReunion(annee, mois) »), d'après le calendrier enregistré : une réunion déplacée
+    /// garde sa nouvelle date. Au-delà de cinq ans, le premier dimanche du mois.
+    /// </summary>
+    public static Func<int, int, DateOnly> DatesReunions(Services s)
     {
+        var annees = new Dictionary<int, List<Reunion>>();
+        return (annee, mois) =>
+        {
+            if (annee < Calendrier.PremiereAnnee || annee > s.Aujourdhui.Year + 5) return Calendrier.PremierDimanche(annee, mois);
+            if (!annees.TryGetValue(annee, out var liste)) annees[annee] = liste = s.Reunions.ListerAnnee(annee);
+            return liste.FirstOrDefault(r => r.Mois == mois)?.Date ?? Calendrier.PremierDimanche(annee, mois);
+        };
+    }
+
+    public static byte[] Recu(Parametres p, Membre membre, IReadOnlyList<Versement> versements, string langue = "fr", Func<int, int, DateOnly>? dateReunion = null)
+    {
+        dateReunion ??= Calendrier.PremierDimanche;
         var l = Langue.De(langue);
         var pdf = new FichierPdf(l.T("Reçu {0}, {1}", versements[0].Id.ToString("000000"), p.NomGroupe));
         pdf.EnTete(p.NomGroupe);
         pdf.Titre(l.T("Reçu de cotisation n° {0}", versements[0].Id.ToString("000000")));
         pdf.Espace(10);
         pdf.Paragraphe(l.T("Reçu de : {0}, identifiant {1}", membre.NomComplet, membre.Code));
-        pdf.Paragraphe(l.T("Adresse : {0}", $"{membre.Quartier}, {membre.Commune}, {membre.Pays}"));
+        pdf.Paragraphe(l.T("Adresse : {0}", string.Join(", ", new[] { membre.Quartier, membre.Commune, membre.Pays }.Where(x => x != ""))));
         pdf.Paragraphe(l.T("Date du paiement : {0}", l.DateLongue(versements[0].Date)));
         if (versements[0].Mode != "") pdf.Paragraphe(l.T("Mode de paiement : {0}", l.T(versements[0].Mode)));
         if (versements[0].Reference != "") pdf.Paragraphe(l.T("Référence de la transaction : {0}", versements[0].Reference));
         pdf.Espace(10);
-        pdf.Tableau([l.T("Mois de cotisation"), l.T("Montant")], [2, 1],
-            versements.Select(v => new[] { l.MoisAnnee(v.Annee, v.Mois), Montant.Afficher(v.Montant, p.Devise) }), 1);
+        pdf.Tableau([l.T("Mois de cotisation"), l.T("Réunion"), l.T("Montant")], [1.4, 2, 1],
+            versements.Select(v => new[] { l.MoisAnnee(v.Annee, v.Mois), l.DateLongue(dateReunion(v.Annee, v.Mois)), Montant.Afficher(v.Montant, p.Devise) }), 2);
         pdf.Paragraphe(l.T("Total reçu : {0}", Montant.Afficher(versements.Sum(v => v.Montant), p.Devise)), gras: true);
+        var nombreMois = versements.Select(v => v.Annee * 12 + v.Mois).Distinct().Count();
+        if (nombreMois > 1)
+        {
+            var (premier, dernier) = (versements.MinBy(v => v.Annee * 12 + v.Mois)!, versements.MaxBy(v => v.Annee * 12 + v.Mois)!);
+            pdf.Paragraphe(l.T("Ce paiement couvre {0} réunions, de celle du {1} à celle du {2}.", nombreMois,
+                l.DateLongue(dateReunion(premier.Annee, premier.Mois)), l.DateLongue(dateReunion(dernier.Annee, dernier.Mois))));
+        }
         pdf.Espace(14);
         pdf.Paragraphe(l.T("Encaissé par : {0}", versements[0].Auteur));
         pdf.Espace(20);

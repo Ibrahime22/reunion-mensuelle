@@ -5,6 +5,12 @@
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
             <Button DockPanel.Dock="Right" Content="Nouvelle inscription" Command="{Binding NouveauCommande}"
                     IsEnabled="{Binding PeutEcrire}" />
+            <Button DockPanel.Dock="Right" Content="Inscrire depuis Excel" Command="{Binding ImporterCommande}" Margin="0,0,8,0"
+                    IsEnabled="{Binding PeutEcrire}" ToolTip="Le modèle a les mêmes champs que le formulaire. Chaque ligne est vérifiée avant l'inscription." />
+            <Button DockPanel.Dock="Right" Content="Modèle Excel" Command="{Binding ModeleCommande}" Margin="0,0,8,0" />
+            <Button DockPanel.Dock="Right" Content="Liste (Excel)" Command="{Binding ListeExcelCommande}" Margin="0,0,8,0" />
+            <Button DockPanel.Dock="Right" Content="Imprimer la liste (PDF)" Command="{Binding ListePdfCommande}" Margin="0,0,8,0"
+                    ToolTip="Chaque membre avec ses présences, absences et son assiduité de l'année" />
             <TextBlock Text="{Binding Titre}" Style="{StaticResource TitrePage}" Margin="0" />
         </DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="Votre rôle permet de modifier seulement la cotisation des membres." Style="{StaticResource Aide}"
@@ -110,7 +116,7 @@
                             <DataGridTextColumn Header="Prénom" Binding="{Binding Prenom, Mode=OneWay}" Width="1.2*" />
                             <DataGridTextColumn Header="Numéro" Binding="{Binding Telephone, Mode=OneWay}" Width="1.2*" />
                             <DataGridTextColumn Header="Quartier" Binding="{Binding Quartier, Mode=OneWay}" Width="*" />
-                            <DataGridTextColumn Header="Commune" Binding="{Binding Commune, Mode=OneWay}" Width="*" />
+                            <DataGridTextColumn Header="Commune ou ville" Binding="{Binding Commune, Mode=OneWay}" Width="*" />
                             <DataGridTextColumn Header="Pays" Binding="{Binding Pays, Mode=OneWay}" Width="0.8*" />
                             <DataGridTextColumn Header="Cotisation" Binding="{Binding CotisationMensuelle, Mode=OneWay, StringFormat=N0}" Width="Auto"
                                                 ElementStyle="{StaticResource ADroite}" HeaderStyle="{StaticResource EnTeteDroite}" />
@@ -150,12 +156,13 @@
                             <TextBlock Text="Numéro de téléphone" Style="{StaticResource Etiquette}" />
                             <TextBox Text="{Binding Telephone, UpdateSourceTrigger=PropertyChanged}"
                                      AutomationProperties.Name="Numéro de téléphone" />
-                            <TextBlock Text="Quartier" Style="{StaticResource Etiquette}" />
-                            <TextBox Text="{Binding Quartier, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Quartier" />
-                            <TextBlock Text="Commune" Style="{StaticResource Etiquette}" />
-                            <TextBox Text="{Binding Commune, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Commune" />
                             <TextBlock Text="Pays" Style="{StaticResource Etiquette}" />
-                            <TextBox Text="{Binding Pays, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Pays" />
+                            <ComboBox IsEditable="True" ItemsSource="{Binding PaysProposes}" Text="{Binding Pays, UpdateSourceTrigger=PropertyChanged}"
+                                      AutomationProperties.Name="Pays" ToolTip="Choisissez dans la liste, ou écrivez un autre pays" />
+                            <TextBlock Text="Quartier (facultatif hors de Guinée)" Style="{StaticResource Etiquette}" />
+                            <TextBox Text="{Binding Quartier, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Quartier" />
+                            <TextBlock Text="Commune, ou ville hors de Guinée" Style="{StaticResource Etiquette}" />
+                            <TextBox Text="{Binding Commune, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Commune ou ville" />
                             <TextBlock Text="Courriel (facultatif)" Style="{StaticResource Etiquette}" />
                             <TextBox Text="{Binding Courriel, UpdateSourceTrigger=PropertyChanged}"
                                      AutomationProperties.Name="Courriel (facultatif)" />

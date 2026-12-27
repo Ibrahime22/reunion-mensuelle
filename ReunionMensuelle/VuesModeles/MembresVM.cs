@@ -26,6 +26,38 @@ public sealed class MembresVM : Page
         RefuserCommande = Cmd<Inscription>(Refuser);
         AccepterDemandeCommande = Cmd<DemandeAffichee>(AccepterDemande);
         RefuserDemandeCommande = Cmd<DemandeAffichee>(RefuserDemande);
+        ImporterCommande = Cmd(Importer);
+        ListePdfCommande = Cmd(() => Dialogue.EnregistrerFichier($"liste-membres-{Aujourdhui.Year}.pdf", DocumentsReunion.ListeMembres(Services, Aujourdhui.Year), true));
+        ListeExcelCommande = Cmd(() => Dialogue.EnregistrerFichier($"liste-membres-{Aujourdhui.Year}.xlsx", DocumentsReunion.ClasseurMembres(Services, Aujourdhui.Year), true));
+        ModeleCommande = Cmd(() => Dialogue.EnregistrerFichier("modele-inscription-membres.xlsx", ModeleInscription.Produire(Parametres), true));
+    }
+
+    // ---------- Version 6.3 : inscription depuis Excel, liste imprimable, pays ----------
+
+    public ICommand ImporterCommande { get; }
+    public ICommand ModeleCommande { get; }
+    public ICommand ListePdfCommande { get; }
+    public ICommand ListeExcelCommande { get; }
+    /// <summary>Pays proposés : on peut aussi en écrire un autre.</summary>
+    public IReadOnlyList<string> PaysProposes { get; } = ListePays.Proposes.Select(p => p.Nom).ToList();
+
+    private void Importer()
+    {
+        if (Dialogue.ChoisirFichier("xlsx") is not { } fichier) return;
+        var lignes = Services.Membres.LireImport(fichier);
+        var bonnes = lignes.Count(l => l.Valide);
+        var erreurs = lignes.Where(l => !l.Valide).Take(15).Select(l => $"Ligne {l.Ligne} ({(l.NomComplet == "" ? "sans nom" : l.NomComplet)}) : {l.Erreur}").ToList();
+        var detail = erreurs.Count == 0 ? "Toutes les lignes sont correctes."
+            : $"Ces lignes ne seront pas inscrites :\n{string.Join("\n", erreurs)}{(lignes.Count(l => !l.Valide) > 15 ? "\n…" : "")}";
+        if (bonnes == 0)
+        {
+            Dialogue.Information($"Aucune ligne ne peut être inscrite.\n\n{detail}\n\nCorrigez le fichier, puis importez-le de nouveau.");
+            return;
+        }
+        if (!Dialogue.Confirmer($"Inscrire {bonnes} membre{(bonnes > 1 ? "s" : "")} depuis ce fichier ?\n\n{detail}")) return;
+        var nombre = Services.Membres.Importer(fichier);
+        Recharger(0);
+        Dialogue.Information($"{nombre} membre{(nombre > 1 ? "s inscrits" : " inscrit")}. Chacun a reçu son identifiant.");
     }
 
     // ---------- Demandes envoyées par les membres depuis leur espace ----------
@@ -416,7 +448,7 @@ public sealed class DossierVM : Ecran
     public string MotifPret { get; set; } = "";
 
     public string Titre => $"{_membre.NomComplet} ({_membre.Code})";
-    public string Coordonnees => $"{_membre.Telephone}, {_membre.Quartier}, {_membre.Commune}, {_membre.Pays}";
+    public string Coordonnees => string.Join(", ", new[] { _membre.Telephone, _membre.Quartier, _membre.Commune, _membre.Pays }.Where(x => x != ""));
     public string Inscription => $"Membre depuis le {Calendrier.DateLongue(_membre.DateInscription)}"
         + (_membre.DateDepart is { } d ? $", parti le {Calendrier.DateLongue(d)}" : "");
     public bool PeutEncaisser => ARole(Role.Tresorier);
@@ -431,6 +463,45 @@ public sealed class DossierVM : Ecran
     public IReadOnlyList<string> NomsMois { get; } = Enumerable.Range(1, 12).Select(Calendrier.NomMois).ToList();
     public IReadOnlyList<int> Annees { get; }
     public IReadOnlyList<string> ModesPaiement => Modes;
+    /// <summary>Durées proposées pour un paiement d'avance (0 : choisir les mois soi-même).</summary>
+    public IReadOnlyList<string> Durees { get; } = ["Choisir les mois", "1 mois", "2 mois", "3 mois", "4 mois", "6 mois", "12 mois", $"Toute l'année {DateTime.Today.Year + 1}", "24 mois"];
+    private static readonly int[] MoisDesDurees = [0, 1, 2, 3, 4, 6, 12, -1, 24];
+    private int _duree;
+    public int Duree
+    {
+        get => _duree;
+        set
+        {
+            _duree = value;
+            if (value <= 0 || value >= MoisDesDurees.Length) return;
+            if (MoisDesDurees[value] == -1) (DeMois, DeAnnee, AMois, AAnnee) = (0, Aujourdhui.Year + 1, 11, Aujourdhui.Year + 1);
+            else
+            {
+                var debut = PremierAPayer();
+                var fin = Calendrier.DepuisPeriode(Calendrier.Periode(debut.Annee, debut.Mois) + MoisDesDurees[value] - 1);
+                (DeMois, DeAnnee, AMois, AAnnee) = (debut.Mois - 1, debut.Annee, fin.Mois - 1, fin.Annee);
+            }
+            NotifierTout();
+        }
+    }
+
+    /// <summary>Le plus ancien mois dû, sinon le mois qui suit le dernier mois payé d'avance, sinon le mois courant.</summary>
+    private (int Annee, int Mois) PremierAPayer()
+    {
+        if (Compte.LastOrDefault(l => l.L.Reste > 0)?.L is { } du) return (du.Annee, du.Mois);
+        var dernier = Compte.Select(l => l.L).Where(l => l.Paye > 0 && l.Reste == 0).Select(l => Calendrier.Periode(l.Annee, l.Mois)).DefaultIfEmpty(0).Max();
+        return dernier >= Calendrier.Periode(Aujourdhui) ? Calendrier.DepuisPeriode(dernier + 1) : (Aujourdhui.Year, Aujourdhui.Month);
+    }
+
+    /// <summary>Les réunions couvertes par la période choisie, avec leurs dates.</summary>
+    private string ReunionsCouvertes(DateOnly de, DateOnly a)
+    {
+        var dates = DocumentsReunion.DatesReunions(Services);
+        var n = Calendrier.Periode(a) - Calendrier.Periode(de) + 1;
+        return n == 1 ? $"Réunion du {Calendrier.DateLongue(dates(de.Year, de.Month))}."
+            : $"{n} réunions, de celle du {Calendrier.DateLongue(dates(de.Year, de.Month))} à celle du {Calendrier.DateLongue(dates(a.Year, a.Month))}.";
+    }
+
     public int DeMois { get; set; }
     public int DeAnnee { get; set; }
     public int AMois { get; set; }
@@ -465,19 +536,22 @@ public sealed class DossierVM : Ecran
     private void Verser()
     {
         var (de, a) = (new DateOnly(DeAnnee, DeMois + 1, 1), new DateOnly(AAnnee, AMois + 1, 1));
-        if (!Dialogue.Confirmer($"Enregistrer le paiement complet de {_membre.NomComplet}, de {Calendrier.MoisAnneeMinuscule(de.Year, de.Month)} à {Calendrier.MoisAnneeMinuscule(a.Year, a.Month)} ?")) return;
+        if (de > a) throw new ErreurMetier("Le premier mois doit être avant le dernier.");
+        if (!Dialogue.Confirmer($"Enregistrer le paiement complet de {_membre.NomComplet}, de {Calendrier.MoisAnneeMinuscule(de.Year, de.Month)} à {Calendrier.MoisAnneeMinuscule(a.Year, a.Month)} ?\n\n{ReunionsCouvertes(de, a)}")) return;
         var versements = Services.Cotisations.EncaisserPeriode(_membre.Id, de, a, EnDate(DateVersement), Mode, Mode == "Comptant" ? "" : Reference);
         Reference = "";
         Charger();
         ProposerPeriode();
-        if (Dialogue.Confirmer($"Paiement enregistré : {Montant.Afficher(versements.Sum(v => v.Montant), _parametres.Devise)} pour {versements.Count} mois.\n\nCréer le reçu ?"))
+        var dernier = versements.MaxBy(v => v.Annee * 12 + v.Mois)!;
+        var jusqua = Calendrier.DateLongue(DocumentsReunion.DatesReunions(Services)(dernier.Annee, dernier.Mois));
+        if (Dialogue.Confirmer($"Paiement enregistré : {Montant.Afficher(versements.Sum(v => v.Montant), _parametres.Devise)} pour {versements.Count} mois.\n{_membre.NomComplet} a payé jusqu'à la réunion du {jusqua}.\n\nCréer le reçu ?"))
             EnregistrerRecu(versements);
     }
 
     private void Recu(LigneVersement l) => EnregistrerRecu([l.V]);
 
     private void EnregistrerRecu(IReadOnlyList<Versement> versements) => Dialogue.EnregistrerFichier(
-        $"recu-{versements[0].Id:000000}-{_membre.Code}.pdf", DocumentsReunion.Recu(_parametres, _membre, versements, _membre.Langue), true);
+        $"recu-{versements[0].Id:000000}-{_membre.Code}.pdf", DocumentsReunion.Recu(_parametres, _membre, versements, _membre.Langue, DocumentsReunion.DatesReunions(Services)), true);
 
     private void Annuler(LigneVersement l)
     {

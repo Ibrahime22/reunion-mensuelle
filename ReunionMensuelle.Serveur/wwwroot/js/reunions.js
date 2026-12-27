@@ -74,6 +74,7 @@ async function detail(page, r, jour) {
     })]),
     h('div.boutons.gauche',
       ecrit && r.statut === Statut.Planifiee && r.date === jour && bouton('Émargement par code QR', () => emargement(r), { genre: 'principal' }),
+      bouton('Rapport complet (PDF)', () => N.document_(`rapport-reunion/${r.id}`, `rapport-reunion-${r.date}.pdf`)),
       bouton('Procès-verbal (PDF)', () => N.document_(`proces-verbal/${r.id}`, `proces-verbal-${r.date}.pdf`)),
       bouton('Copier l\'invitation', async () => {
         try { await navigator.clipboard.writeText(invitation()); } catch { throw new N.Erreur('Le navigateur a refusé la copie. Utilisez l\'invitation par courriel.'); }

@@ -643,6 +643,19 @@ const MOTS_V62 = {
   'Montré aux membres dans leur espace pour payer leurs cotisations. Laissez vide pour ne pas l\'afficher.': 'Shown to members in their space to pay their dues. Leave empty to hide it.'
 };
 MOTIFS.push(
+  [/^(\d+) membres?, dont (\d+) à l'extérieur du pays$/, (_, n, d) => `${n} member${n === '1' ? '' : 's'}, including ${d} outside the country`],
+  [/^Toute l'année (\d{4})$/, 'The whole year $1'], [/^En (\d{4})$/, 'In $1'],
+  [/^(\d+) membres? prêts? à inscrire$/, (_, n) => `${n} member${n === '1' ? '' : 's'} ready to register`],
+  [/^Inscrire (\d+) membres?$/, (_, n) => `Register ${n} member${n === '1' ? '' : 's'}`], [/^(\d+) membres? inscrits?\.$/, (_, n) => `${n} member${n === '1' ? '' : 's'} registered.`],
+  [/^(\d+) lignes? (?:ont|a) une erreur et ne (?:seront|sera) pas inscrites?\. .*$/, (_, n) => `${n} row${n === '1' ? ' has an error and will' : 's have an error and will'} not be registered. You can fix them in the file and import it again: members already registered will not be registered twice.`],
+  [/^(\d+) réunions?$/, (_, n) => `${n} meeting${n === '1' ? '' : 's'}`], [/^ : environ (.+?)(?:, de celle du (.+) à celle du (.+)\.|\.)$/, (_, m, a, b) => ` : about ${m}${a ? `, from the meeting of ${a} to that of ${b}.` : '.'}`],
+  [/^(.+) : réunion du (.+)$/, '$1: meeting of $2'], [/^Payé d'avance jusqu'à la réunion du (.+?)(\.?)$/, 'Paid in advance up to the meeting of $1$2'],
+  [/^Chez vous : (.+)$/, 'Your time: $1'], [/^Réunions du (.+) au (.+)\.$/, 'Meetings from $1 to $2.'], [/^Réunion du (.+)\.$/, 'Meeting of $1.'],
+  [/^(.+) payés sur (.+), réunion du (.+)$/, '$1 paid of $2, meeting of $3'],
+  [/^Déjà inscrit avec ce numéro : (.+)\.$/, 'Already registered with this number: $1.'], [/^Déjà inscrit : (.+)\.$/, 'Already registered: $1.'],
+  [/^Même numéro qu'une ligne plus haut \((.+)\)\.$/, 'Same number as a row above ($1).'],
+  [/^Colonne absente du fichier : (.+)\. Utilisez le modèle\.$/, 'Column missing from the file: $1. Use the template.'],
+  [/^Date d'inscription illisible : « (.+) »\. Écrivez-la ainsi : 2017-01-01\.$/, 'Unreadable registration date: “$1”. Write it like this: 2017-01-01.'],
   [/^Bonjour (.+)$/, 'Hello $1'], [/^Dans (\d+) jours$/, 'In $1 days'], [/^En retard de (\d+) mois$/, '$1 months overdue'], [/^À payer : (.+)$/, 'To pay: $1'],
   [/^Cotisation mensuelle : (.+)$/, 'Monthly dues: $1'], [/^(.+), de 8 h 30 à 10 h \(heure de Guinée\)$/, '$1, 8:30 to 10:00 a.m. (Guinea time)'], [/^Lieu : (.+)$/, 'Venue: $1'],
   [/^Paiement de (.+) \((.+)\) : en attente de confirmation$/, 'Payment of $1 ($2): waiting for confirmation'], [/^Absence du (.+) : en attente de réponse$/, 'Absence on $1: waiting for an answer'],
@@ -663,7 +676,41 @@ MOTIFS.push(
     .replace(/(\d+) absences? annoncées?/, (x, n) => `${n} announced absence${n === '1' ? '' : 's'}`).replace(/(\d+) corrections? de coordonnées/, (x, n) => `${n} contact correction${n === '1' ? '' : 's'}`)]
 );
 
-const DICTIONNAIRE = new Map(Object.entries({ ...MOTS, ...MOTS_V6, ...MOTS_V61, ...MOTS_V62 }).map(([fr, en]) => [fr.trim(), en]));
+// ---------- Version 6.3 : import Excel, paiement d'avance, membres à l'extérieur, rapports ----------
+const MOTS_V63 = {
+  'Imprimer la liste': 'Print the list', 'Inscrire depuis Excel': 'Register from Excel', 'À l\'extérieur du pays': 'Outside the country',
+  'Commune ou ville': 'District or city', 'Quartier (facultatif)': 'Neighbourhood (optional)', 'Ville': 'City', 'Pays où vous vivez': 'Country where you live',
+  'Choisissez dans la liste, ou écrivez un autre pays.': 'Choose from the list, or type another country.', 'Choisissez dans la liste, ou écrivez votre pays.': 'Choose from the list, or type your country.',
+  'Ex. : Ratoma': 'E.g. Ratoma', 'Ex. : Paris, Montréal, Dakar': 'E.g. Paris, Montreal, Dakar', 'Avec l\'indicatif du pays, ex. : +33 6 12 34 56 78': 'With the country code, e.g. +33 6 12 34 56 78',
+  'Imprimer la liste des membres': 'Print the member list', 'Présences': 'Attendance', 'Depuis le début': 'Since the beginning', 'Format': 'Format',
+  'PDF, à imprimer': 'PDF, to print', 'Excel, avec toutes les coordonnées': 'Excel, with all contact details', 'Télécharger': 'Download',
+  'Chaque membre inscrit, avec ses présences, ses absences excusées ou non, son taux de présence et son assiduité : régulier (80 % ou plus), irrégulier (50 à 79 %) ou souvent absent.':
+    'Each registered member, with their attendance, excused and unexcused absences, attendance rate and regularity: regular (80% or more), irregular (50 to 79%) or often absent.',
+  'Téléchargez le modèle : il a les mêmes champs que le formulaire d\'inscription.': 'Download the template: it has the same fields as the registration form.',
+  'Remplissez une ligne par membre, puis enregistrez le fichier.': 'Fill in one row per member, then save the file.',
+  'Choisissez-le ici : le logiciel vérifie chaque ligne avant d\'inscrire.': 'Choose it here: the software checks each row before registering.',
+  'Télécharger le modèle': 'Download the template', 'Fichier rempli (.xlsx ou .csv)': 'Completed file (.xlsx or .csv)', 'Vérifier le fichier': 'Check the file',
+  'Choisissez le fichier Excel rempli.': 'Choose the completed Excel file.', 'Ligne': 'Row', 'Lieu': 'Location', 'Vérification': 'Check', 'Prêt': 'Ready',
+  'Aucune ligne à inscrire': 'No row to register', 'Corrigez ces lignes dans le fichier, enregistrez-le, puis importez-le de nouveau.': 'Fix these rows in the file, save it, then import it again.',
+  'Compris': 'Got it', 'Toutes les lignes sont correctes. Chaque membre recevra son identifiant.': 'All rows are correct. Each member will get their ID.',
+  'Durée': 'Duration', 'Choisir les mois': 'Choose the months', '1 mois': '1 month', 'Voir chaque réunion': 'See each meeting',
+  'Encaisser un ou plusieurs mois, même d\'avance': 'Record one or more months, even in advance',
+  'Pour payer d\'avance, choisissez une durée ou les mois : le reçu indique la date de chaque réunion couverte. Pour Orange Money ou Mobile Money, recopiez la référence de la transaction (dans le SMS de confirmation) : une même référence ne peut pas être encaissée deux fois.':
+    'To pay in advance, choose a duration or the months: the receipt shows the date of each meeting covered. For Orange Money or Mobile Money, copy the transaction reference (in the confirmation SMS): the same reference cannot be recorded twice.',
+  'Le premier mois doit être avant le dernier.': 'The first month must be before the last.', 'Rapport complet (PDF)': 'Full report (PDF)',
+  'Le pays est obligatoire.': 'The country is required.', 'La ville et le pays sont obligatoires.': 'The city and country are required.',
+  'Le quartier, la commune ou le pays est trop long.': 'The neighbourhood, district or country is too long.',
+  'Le fichier est vide.': 'The file is empty.', 'Le fichier est trop gros (10 Mo au plus).': 'The file is too large (10 MB at most).',
+  'Ce fichier n\'est pas un classeur Excel lisible. Enregistrez-le au format .xlsx, puis réessayez.': 'This file is not a readable Excel workbook. Save it as .xlsx, then try again.',
+  'Ce fichier n\'est ni un classeur Excel (.xlsx) ni un fichier CSV.': 'This file is neither an Excel workbook (.xlsx) nor a CSV file.',
+  'La ligne des titres est introuvable. Utilisez le modèle : Prénom, Nom, Nom du père, Téléphone, Pays…': 'The header row cannot be found. Use the template: First name, Last name, Father\'s name, Phone, Country…',
+  'Aucun membre dans le fichier : remplissez une ligne par membre sous la ligne des titres.': 'No member in the file: fill in one row per member below the header row.',
+  'Aucune ligne ne peut être inscrite : corrigez les erreurs dans le fichier.': 'No row can be registered: fix the errors in the file.',
+  'Écrivez le nom du père.': 'Enter the father\'s name.', 'Écrivez la cotisation mensuelle (0 si le membre est exempté).': 'Enter the monthly dues (0 if the member is exempt).',
+  'Même nom et même père qu\'une ligne plus haut.': 'Same name and same father as a row above.'
+};
+
+const DICTIONNAIRE = new Map(Object.entries({ ...MOTS, ...MOTS_V6, ...MOTS_V61, ...MOTS_V62, ...MOTS_V63 }).map(([fr, en]) => [fr.trim(), en]));
 
 /** Traduit un texte affiché ; un texte inconnu (donnée, nom) reste tel quel. */
 export function traduire(texte) {

@@ -12,7 +12,8 @@ public sealed record PageMembre(
     List<Annonce> Annonces, List<CollecteMembre> Collectes, List<Mandat> Bureau, string Langue,
     string NomPere = "", string Photo = "", bool ACompte = false, bool MotDePasseProvisoire = false, bool Connecte = false,
     Coordonnees? Coordonnees = null, string NumeroPaiement = "", List<PaiementDeclare>? PaiementsDeclares = null, CorrectionDemandee? Correction = null,
-    List<ReunionAVenir>? ReunionsAVenir = null, List<ReunionPassee>? ReunionsPassees = null, DateOnly? DateInscription = null);
+    List<ReunionAVenir>? ReunionsAVenir = null, List<ReunionPassee>? ReunionsPassees = null, DateOnly? DateInscription = null,
+    Dictionary<string, DateOnly>? DatesReunions = null, DateOnly? PayeJusquA = null);
 
 /// <summary>Une collecte ouverte, vue par un membre : ce qui est demandé et ce qu'il a déjà donné.</summary>
 public sealed record CollecteMembre(long Id, string Titre, string Motif, DateOnly Date, DateOnly? Echeance, decimal Demande, decimal Donne);
@@ -39,10 +40,15 @@ public static class EspaceMembre
         if (s.Membres.Lister(false).FirstOrDefault(m => m.Id == id) is not { } m) return null;
         var p = s.Admins.LireParametres();
         var prochaine = s.Reunions.LireProchaine();
+        var compte = s.Cotisations.LireCompte(id);
+        var versements = s.Cotisations.ListerVersements(id).Where(v => !v.Annule).ToList();
+        var dateReunion = DocumentsReunion.DatesReunions(s);
+        var dates = compte.Select(x => (x.Annee, x.Mois)).Concat(versements.Select(v => (v.Annee, v.Mois))).Distinct()
+            .ToDictionary(x => $"{x.Annee:0000}-{x.Mois:00}", x => dateReunion(x.Annee, x.Mois));
         return new PageMembre(p.NomGroupe, p.Devise, m.NomComplet, m.Code, m.CotisationMensuelle,
             prochaine.Date, prochaine.Lieu, s.Reunions.ListerPoints(prochaine.Id).Select(x => x.Titre).ToList(),
-            s.Cotisations.LireCompte(id),
-            s.Cotisations.ListerVersements(id).Where(v => !v.Annule).Select(v => new VersementMembre(v.Date, v.Annee, v.Mois, v.Montant, v.Mode, v.Id, v.Reference)).ToList(),
+            compte,
+            versements.Select(v => new VersementMembre(v.Date, v.Annee, v.Mois, v.Montant, v.Mode, v.Id, v.Reference)).ToList(),
             s.Membres.LirePresences(id),
             ReunionService.LireVotes(bd, "WHERE v.ouvert = 1").Select(v => new VoteMembre(v.Id, v.TitrePoint, v.Question,
                 bd.Lire("SELECT choix FROM bulletin WHERE vote_id = $v AND membre_id = $m", l => (ChoixVote?)l.GetInt32(0), ("$v", v.Id), ("$m", id))
@@ -65,7 +71,20 @@ public static class EspaceMembre
                 .FirstOrDefault(x => x.Statut == StatutDemande.EnAttente || x.Quand > maintenant().AddDays(-30)),
             ReunionsAVenir(bd, s, id, m, maintenant),
             ReunionsPassees(s, m, maintenant),
-            m.DateInscription);
+            m.DateInscription,
+            dates,
+            PayeJusquA(compte, DateOnly.FromDateTime(maintenant()), dateReunion));
+    }
+
+    /// <summary>Date de la réunion du dernier mois payé d'avance (sans trou depuis le mois courant), ou null.</summary>
+    internal static DateOnly? PayeJusquA(List<LigneCotisation> compte, DateOnly aujourdhui, Func<int, int, DateOnly> dateReunion)
+    {
+        var parPeriode = compte.ToDictionary(x => Calendrier.Periode(x.Annee, x.Mois));
+        int? dernier = null;
+        for (var periode = Calendrier.Periode(aujourdhui); parPeriode.TryGetValue(periode, out var l) && l.Paye > 0 && l.Reste == 0; periode++) dernier = periode;
+        if (dernier is not { } d || d <= Calendrier.Periode(aujourdhui)) return null; // rien d'avance au-delà du mois courant
+        var (annee, mois) = Calendrier.DepuisPeriode(d);
+        return dateReunion(annee, mois);
     }
 
     private static List<ReunionAVenir> ReunionsAVenir(BaseDeDonnees bd, Services s, long id, Membre m, Func<DateTime> maintenant)
@@ -97,7 +116,7 @@ public static class EspaceMembre
         if (tous.FirstOrDefault(v => v.Id == versementId) is not { } choisi) return null;
         var lot = tous.Where(v => v.Date == choisi.Date && v.Mode == choisi.Mode && v.Reference == choisi.Reference && v.Auteur == choisi.Auteur).OrderBy(v => v.Id).ToList();
         var membre = s.Membres.Lister(true).First(m => m.Id == id);
-        return DocumentsReunion.Recu(s.Admins.LireParametres(), membre, lot, membre.Langue);
+        return DocumentsReunion.Recu(s.Admins.LireParametres(), membre, lot, membre.Langue, DocumentsReunion.DatesReunions(s));
     }
 
     /// <summary>Un document du groupe, pour un membre qui a un lien valable.</summary>

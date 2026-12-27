@@ -37,8 +37,11 @@
                 <DockPanel Margin="12">
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12"
                                 Visibility="{Binding PeutEncaisser, Converter={StaticResource Visible}}">
-                        <TextBlock Text="Régler plusieurs mois en une fois" Style="{StaticResource TitreBloc}" />
+                        <TextBlock Text="Régler plusieurs mois en une fois, même d'avance" Style="{StaticResource TitreBloc}" />
                         <WrapPanel>
+                            <TextBlock Text="Durée" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource EncreDouce}" />
+                            <ComboBox ItemsSource="{Binding Durees}" SelectedIndex="{Binding Duree}" Width="150" Margin="0,0,14,0"
+                                      AutomationProperties.Name="Durée du paiement d'avance" />
                             <TextBlock Text="De" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource EncreDouce}" />
                             <ComboBox ItemsSource="{Binding NomsMois}" SelectedIndex="{Binding DeMois}" Width="115"
                                       AutomationProperties.Name="Premier mois" />

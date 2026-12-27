@@ -39,7 +39,7 @@ export async function echanger(chemin, options) {
   throw new Erreur(`Le serveur a répondu par une erreur (${reponse.status}). Réessayez plus tard.`);
 }
 
-const ENTETES = { 'Content-Type': 'application/json', 'X-Reunion-Version': '8', 'X-Reunion-Web': '1' };
+const ENTETES = { 'Content-Type': 'application/json', 'X-Reunion-Version': '9', 'X-Reunion-Web': '1' };
 
 // ---------- Sans Internet ----------
 // Les lectures réussies sont gardées sur l'appareil et resservies sans réseau. Quelques saisies
@@ -388,16 +388,75 @@ export const contient = (texte, recherche) => simplifier(recherche).split(/\s+/)
 
 // ---------- Messages ----------
 
+// ---------- Pays et indicatifs (même liste que ListePays du serveur) ----------
+
+export const PAYS = [['Guinée', '224'], ['Sénégal', '221'], ['Mali', '223'], ['Côte d\'Ivoire', '225'], ['Sierra Leone', '232'], ['Liberia', '231'],
+  ['Guinée-Bissau', '245'], ['Gambie', '220'], ['Mauritanie', '222'], ['Burkina Faso', '226'], ['Niger', '227'], ['Ghana', '233'], ['Nigeria', '234'],
+  ['Cameroun', '237'], ['Gabon', '241'], ['Congo', '242'], ['RD Congo', '243'], ['Angola', '244'], ['Maroc', '212'], ['Algérie', '213'], ['Tunisie', '216'],
+  ['Égypte', '20'], ['Afrique du Sud', '27'], ['France', '33'], ['Belgique', '32'], ['Suisse', '41'], ['Luxembourg', '352'], ['Allemagne', '49'],
+  ['Pays-Bas', '31'], ['Espagne', '34'], ['Portugal', '351'], ['Italie', '39'], ['Royaume-Uni', '44'], ['Irlande', '353'], ['Suède', '46'], ['Norvège', '47'],
+  ['Danemark', '45'], ['Russie', '7'], ['Turquie', '90'], ['Canada', '1'], ['États-Unis', '1'], ['Brésil', '55'], ['Arabie saoudite', '966'],
+  ['Émirats arabes unis', '971'], ['Qatar', '974'], ['Koweït', '965'], ['Chine', '86'], ['Inde', '91'], ['Malaisie', '60'], ['Japon', '81'], ['Australie', '61']];
+const AUTRES_NOMS = { 'guinee conakry': 'Guinée', 'guinea': 'Guinée', 'usa': 'États-Unis', 'etats unis': 'États-Unis', 'united states': 'États-Unis',
+  'cote divoire': 'Côte d\'Ivoire', 'rdc': 'RD Congo', 'angleterre': 'Royaume-Uni', 'united kingdom': 'Royaume-Uni', 'germany': 'Allemagne', 'spain': 'Espagne',
+  'belgium': 'Belgique', 'switzerland': 'Suisse', 'netherlands': 'Pays-Bas', 'italy': 'Italie', 'morocco': 'Maroc', 'senegal': 'Sénégal' };
+/** [nom, indicatif] du pays reconnu, ou undefined. */
+export const trouverPays = nom => {
+  const p = simplifier(nom ?? '').trim().replace(/\s+/g, ' ');
+  return PAYS.find(([n]) => simplifier(n) === p) ?? PAYS.find(([n]) => n === AUTRES_NOMS[p]);
+};
+export const estGuinee = nom => !String(nom ?? '').trim() || trouverPays(nom)?.[0] === 'Guinée';
+
 /** Numéro international sans « + », ou null (même règle que Texte.NumeroInternational du serveur). */
 function numeroInternational(telephone, pays) {
-  const c = telephone.replace(/\D/g, ''), brut = telephone.trim(), p = simplifier(pays);
+  const c = telephone.replace(/\D/g, ''), brut = telephone.trim();
   if (brut.startsWith('+')) return c.length >= 8 && c.length <= 15 ? c : null;
   if (brut.startsWith('00')) return c.length >= 10 && c.length <= 17 ? c.slice(2) : null;
-  const guinee = ['guinee', 'guinee conakry'].includes(p);
-  if ((guinee || p === '') && c.length === 9) return '224' + c;
-  if (guinee && c.length === 12 && c.startsWith('224')) return c;
-  if (['canada', 'etats-unis', 'usa'].includes(p) && c.length === 10) return '1' + c;
-  return null;
+  if (estGuinee(pays)) return c.length === 9 ? '224' + c : c.length === 12 && c.startsWith('224') ? c : null;
+  const indicatif = trouverPays(pays)?.[1];
+  if (!indicatif) return null;
+  if (indicatif === '1') return c.length === 10 ? '1' + c : c.length === 11 && c[0] === '1' ? c : null;
+  if (c.startsWith(indicatif) && c.length - indicatif.length >= 8 && c.length - indicatif.length <= 11) return c;
+  const local = c.replace(/^0+/, '');
+  return local.length >= 7 && local.length <= 11 && indicatif.length + local.length <= 15 ? indicatif + local : null;
+}
+
+/**
+ * Relie les champs Pays, Téléphone, Quartier et Commune d'un formulaire : liste des pays, indicatif proposé dans le numéro,
+ * et hors de Guinée, « Ville » à la place de « Commune » et quartier facultatif. Les champs sont des éléments <input> et leur <label>.
+ */
+export function relierPays({ pays, telephone, quartier, commune }) {
+  const liste = 'pays-' + Math.random().toString(36).slice(2);
+  pays.setAttribute('list', liste);
+  pays.after(h('datalist', { id: liste }, PAYS.map(([n, i]) => h('option', { value: n }, `+${i}`))));
+  const etiquette = el => el.labels?.[0] ?? el.closest('.champ, label')?.querySelector('label, span');
+  const texte = (el, t) => { const l = etiquette(el); if (l) l.textContent = t; };
+  const mettreAJour = () => {
+    const guinee = estGuinee(pays.value);
+    texte(quartier, guinee ? 'Quartier' : 'Quartier (facultatif)');
+    texte(commune, guinee ? 'Commune' : 'Ville');
+    quartier.required = guinee;
+    commune.placeholder = guinee ? 'Ex. : Ratoma' : 'Ex. : Paris, Montréal, Dakar';
+    const indicatif = trouverPays(pays.value)?.[1];
+    if (indicatif && !guinee) {
+      const actuel = telephone.value.trim();
+      if (!actuel || /^\+\d{1,3}\s?$/.test(actuel)) telephone.value = `+${indicatif} `;
+    }
+    telephone.placeholder = guinee ? '+224 6xx xx xx xx' : indicatif ? `+${indicatif} …` : 'Avec l\'indicatif du pays, ex. : +33 6 12 34 56 78';
+  };
+  pays.addEventListener('change', mettreAJour);
+  pays.addEventListener('input', () => { if (trouverPays(pays.value)) mettreAJour(); });
+  mettreAJour();
+}
+
+/** Heure de la réunion (8 h 30 en Guinée, donc UTC) à l'heure de l'appareil, ou '' si c'est la même heure. */
+export function heureLocale(dateIso) {
+  const debut = new Date(dateIso + 'T08:30:00Z');
+  if (debut.getTimezoneOffset() === 0) return '';
+  const heure = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(debut);
+  const jour = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', day: 'numeric' }).format(debut) !== String(debut.getDate())
+    ? ` (${new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(debut)})` : '';
+  return langue === 'fr' ? `Chez vous : ${heure.replace(':', ' h ')}${jour}` : `Your time: ${heure}${jour}`;
 }
 
 /** Ouvre WhatsApp avec un message déjà écrit. La personne le relit et l'envoie elle-même. */

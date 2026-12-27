@@ -131,7 +131,7 @@ app.MapGet("/documents/recu/{membreId:long}", (long membreId, string versements,
     var choisis = s.Cotisations.ListerVersements(membreId).Where(v => ids.Contains(v.Id) && !v.Annule).OrderBy(v => v.Id).ToList();
     if (choisis.Count == 0) throw new ErreurMetier("Ce versement n'existe plus ou il est annulé.");
     var membre = s.Membres.Lister(true).First(m => m.Id == membreId);
-    return DocumentsReunion.Recu(s.Admins.LireParametres(), membre, choisis, langue ?? membre.Langue);
+    return DocumentsReunion.Recu(s.Admins.LireParametres(), membre, choisis, langue ?? membre.Langue, DocumentsReunion.DatesReunions(s));
 }));
 
 app.MapGet("/documents/classeur/{annee:int}", (int annee, string? langue, HttpContext http) => Document(http,
@@ -145,6 +145,15 @@ app.MapGet("/documents/collecte/{id:long}", (long id, string? langue, HttpContex
 
 app.MapGet("/documents/rapport-tresorier", (string? langue, HttpContext http) =>
     Document(http, "application/pdf", s => DocumentsReunion.RapportTresorier(s, langue ?? "fr")));
+// Version 6.3 : modèle Excel d'inscription, rapport complet d'une réunion, liste des membres avec leurs présences.
+const string typeXlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+app.MapGet("/documents/modele-inscription", (HttpContext http) =>
+    Document(http, typeXlsx, s => ModeleInscription.Produire(s.Admins.LireParametres())));
+app.MapGet("/documents/rapport-reunion/{id:long}", (long id, string? langue, HttpContext http) =>
+    Document(http, "application/pdf", s => DocumentsReunion.RapportReunion(s, id, langue ?? "fr")));
+app.MapGet("/documents/liste-membres", (int? annee, string? format, string? langue, HttpContext http) => format == "xlsx"
+    ? Document(http, typeXlsx, s => DocumentsReunion.ClasseurMembres(s, annee ?? 0, langue ?? "fr"))
+    : Document(http, "application/pdf", s => DocumentsReunion.ListeMembres(s, annee ?? 0, langue ?? "fr")));
 app.MapGet("/documents/releve/{id:long}", (long id, int annee, string? langue, HttpContext http) =>
     Document(http, "application/pdf", s => DocumentsReunion.ReleveCotisations(s, id, annee, langue ?? "fr")));
 
@@ -225,7 +234,8 @@ app.MapPost("/api/espace-membre/paiement/calcul", (CalculPaiement d) =>
         lock (bd.Verrou)
         {
             var (premier, dernier, montant) = DemandesMembres.Calculer(bd, d.Code, d.NombreMois, maintenant);
-            return Results.Json(new { premier, dernier, montant }, jsonWeb);
+            var dates = DocumentsReunion.DatesReunions(Services.SurPlace(bd, new Administrateur(0, "", "Page personnelle", Role.Verificateur, true), maintenant));
+            return Results.Json(new { premier, dernier, montant, reunionPremier = dates(premier.Year, premier.Month), reunionDernier = dates(dernier.Year, dernier.Month) }, jsonWeb);
         }
     }
     catch (ErreurMetier e) { return Results.Json(new ErreurDistante(e.Message), jsonWeb, statusCode: StatusCodes.Status422UnprocessableEntity); }

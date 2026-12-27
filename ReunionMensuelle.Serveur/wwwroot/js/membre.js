@@ -96,13 +96,14 @@ async function inscrire(jeton) {
     prenom: entree('Prénom', { autocomplete: 'given-name', value: invitation.nom ? prenom : '', required: true, maxlength: 80 }),
     nom: entree('Nom', { autocomplete: 'family-name', value: nomFamille, required: true, maxlength: 80 }),
     nomPere: entree('Nom du père', { required: true, maxlength: 120 }, 'Prénom et nom de votre père : il distingue deux membres qui portent le même nom.'),
+    pays: entree('Pays où vous vivez', { autocomplete: 'off', value: 'Guinée', required: true }, 'Choisissez dans la liste, ou écrivez votre pays.'),
     telephone: entree('Numéro de téléphone', { type: 'tel', autocomplete: 'tel', value: invitation.telephone, required: true }),
     quartier: entree('Quartier', { required: true }),
     commune: entree('Commune', { required: true }),
-    pays: entree('Pays', { autocomplete: 'country-name', value: 'Guinée', required: true }),
     courriel: entree('Courriel (facultatif)', { type: 'email', autocomplete: 'email' }),
     langue: entree('Langue des messages', { choix: [['fr', 'Français'], ['en', 'Anglais']], value: N.langue === 'en' ? 'en' : 'fr' })
   };
+  N.relierPays({ pays: c.pays.el, telephone: c.telephone.el, quartier: c.quartier.el, commune: c.commune.el });
   const sansWhatsapp = h('input', { type: 'checkbox' });
   let photo = null;
   const apercu = h('span.apercu-photo', N.vignette('?', '', 'moyenne'));
@@ -415,6 +416,7 @@ const moisDe = l => `${N.MOIS[l.mois - 1]} ${l.annee}`;
 const moisIso = iso => { const [a, m] = iso.split('-').map(Number); return N.moisAnnee(a, m); };
 const periode = (de, a) => de === a ? moisIso(de) : `${moisIso(de)} à ${moisIso(a)}`;
 const resteDu = d => d.compte.filter(l => l.reste > 0);
+const reunionDe = (d, l) => d.datesReunions?.[`${l.annee}-${String(l.mois).padStart(2, '0')}`];
 
 // ---------- Accueil ----------
 
@@ -440,10 +442,12 @@ function accueil(d) {
           h('p', dus.length > 3 ? `En retard de ${dus.length} mois` : `À payer : ${dus.map(moisDe).join(', ')}`),
           h('button.principal', { type: 'button', onclick: () => changerOnglet('cotisations') }, 'Payer par Orange Money'))
         : h('section.carte.bien', h('p.etiquette-carte', 'Mes cotisations'), h('p.chiffre', 'À jour'),
+          d.payeJusquA ? h('p', h('strong', `Payé d'avance jusqu'à la réunion du ${N.dateLongue(d.payeJusquA)}`)) : '',
           h('p', `Cotisation mensuelle : ${argent(d.cotisationMensuelle)}`),
           h('button', { type: 'button', onclick: () => changerOnglet('cotisations') }, 'Voir mes cotisations')),
       h('section.carte', h('p.etiquette-carte', 'Prochaine réunion'), h('p.chiffre', joursAvant(d.prochaineReunion)),
-        h('p', `${N.dateLongue(d.prochaineReunion)}, de 8 h 30 à 10 h (heure de Guinée)`), d.lieu && h('p', `Lieu : ${d.lieu}`),
+        h('p', `${N.dateLongue(d.prochaineReunion)}, de 8 h 30 à 10 h (heure de Guinée)`), N.heureLocale(d.prochaineReunion) && h('p.aide', N.heureLocale(d.prochaineReunion)),
+        d.lieu && h('p', `Lieu : ${d.lieu}`),
         prochaine?.monAbsence ? h('p', 'Mon absence : ', statutDemande(prochaine.monAbsence.statut))
           : h('button', { type: 'button', onclick: () => changerOnglet('reunions') }, 'Je ne pourrai pas venir'))),
     votes(d.votes),
@@ -461,11 +465,13 @@ function cotisations(d) {
   return [
     h('h1.titre-onglet', 'Mes cotisations'),
     reste ? h('section.situation.mal', h('strong', `Reste à payer : ${argent(reste)}`), h('p', dus.length > 4 ? `Pour ${dus.length} mois.` : `Pour ${dus.map(moisDe).join(', ')}.`))
-      : h('section.situation', h('strong', 'Vos cotisations sont à jour'), h('p', `Cotisation mensuelle : ${argent(d.cotisationMensuelle)}`)),
+      : h('section.situation', h('strong', 'Vos cotisations sont à jour'),
+        d.payeJusquA && h('p', `Payé d'avance jusqu'à la réunion du ${N.dateLongue(d.payeJusquA)}.`),
+        h('p', `Cotisation mensuelle : ${argent(d.cotisationMensuelle)}`)),
     d.cotisationMensuelle > 0 ? payer(d) : '',
     paiementsDeclares(d.paiementsDeclares ?? []),
     amendesEtPrets(d, moisDe),
-    releve('Mois de cotisation', [...d.compte].reverse().map(l => h('li', h('span', moisDe(l), h('small', `${argent(l.paye)} payés sur ${argent(l.du)}`)),
+    releve('Mois de cotisation', [...d.compte].reverse().map(l => h('li', h('span', moisDe(l), h('small', `${argent(l.paye)} payés sur ${argent(l.du)}${reunionDe(d, l) ? `, réunion du ${N.dateLongue(reunionDe(d, l))}` : ''}`)),
       etat(l.statut, { 'Payée': 'bien', 'Partielle': 'moyen', 'Non payée': 'mal' }[l.statut] ?? 'neutre'))), 'Aucune cotisation due pour le moment.'),
     releve('Mes versements', d.versements.map(v => h('li', h('span', moisDe(v), h('small', `Reçu le ${v.date}, ${v.mode}${v.reference ? ` (${v.reference})` : ''}`)),
       h('span.droite', h('strong', argent(v.montant)), h('button.lien', { type: 'button', onclick: () => telechargerRecu(v) }, 'Reçu')))), 'Aucun versement enregistré.'),
@@ -475,7 +481,7 @@ function cotisations(d) {
 
 /** Déclarer un paiement Orange Money ou Mobile Money : le trésorier n'a plus qu'à le confirmer. */
 function payer(d) {
-  const nombre = entree('Nombre de mois', { choix: Array.from({ length: 12 }, (_, i) => [String(i + 1), i === 0 ? '1 mois' : `${i + 1} mois`]), value: String(Math.max(1, Math.min(12, resteDu(d).length || 1))) });
+  const nombre = entree('Nombre de mois', { choix: [...Array.from({ length: 12 }, (_, i) => [String(i + 1), i === 0 ? '1 mois' : `${i + 1} mois`]), ['18', '18 mois'], ['24', '24 mois']], value: String(Math.max(1, Math.min(12, resteDu(d).length || 1))) });
   const operateur = entree('Service utilisé', { choix: [['Orange Money', 'Orange Money'], ['Mobile Money', 'Mobile Money']], value: 'Orange Money' });
   const reference = entree('Référence de la transaction', { autocomplete: 'off', spellcheck: 'false', autocapitalize: 'characters', maxlength: 60, required: true },
     'Elle est dans le SMS de confirmation reçu après le paiement.');
@@ -484,7 +490,9 @@ function payer(d) {
   const calculer = async () => {
     try {
       const r = await (await poster('api/espace-membre/paiement/calcul', { nombreMois: Number(nombre.el.value) })).json();
-      apercu.replaceChildren(h('strong', argent(r.montant)), ` pour ${periode(r.premier, r.dernier)}`);
+      apercu.replaceChildren(h('strong', argent(r.montant)), ` pour ${periode(r.premier, r.dernier)}`,
+        r.reunionPremier && r.reunionPremier !== r.reunionDernier ? h('small', `Réunions du ${N.dateLongue(r.reunionPremier)} au ${N.dateLongue(r.reunionDernier)}.`)
+          : r.reunionPremier ? h('small', `Réunion du ${N.dateLongue(r.reunionPremier)}.`) : '');
     } catch (e) { apercu.textContent = e.message; }
   };
   nombre.el.addEventListener('change', calculer);
@@ -525,6 +533,7 @@ function reunions(d) {
   return [
     h('h1.titre-onglet', 'Réunions'),
     h('section', h('h2', 'Prochaine réunion'), h('p', `${N.dateLongue(d.prochaineReunion)}, de 8 h 30 à 10 h (heure de Guinée).${d.lieu ? ` Lieu : ${d.lieu}.` : ''}`),
+      N.heureLocale(d.prochaineReunion) && h('p.aide', N.heureLocale(d.prochaineReunion)),
       d.ordreDuJour.length > 0 && [h('h3', 'Ordre du jour'), h('ul.liste', d.ordreDuJour.map(t => h('li', t)))],
       h('button', { type: 'button', onclick: ajouterAgenda }, 'Ajouter les réunions à mon agenda'),
       h('p.aide', 'Les réunions de l\'année entrent dans le calendrier de votre téléphone, avec un rappel la veille.')),
@@ -615,13 +624,14 @@ function mesCoordonnees(d, c) {
   const ligne = (t, v) => h('div', h('dt', t), h('dd', v || '—'));
   const ouvrir = () => {
     const ch = {
+      pays: entree('Pays où vous vivez', { autocomplete: 'off', value: c.pays, required: true }),
       telephone: entree('Téléphone', { type: 'tel', autocomplete: 'tel', value: c.telephone, required: true }),
       courriel: entree('Courriel (facultatif)', { type: 'email', autocomplete: 'email', value: c.courriel }),
       quartier: entree('Quartier', { value: c.quartier, required: true }),
       commune: entree('Commune', { value: c.commune, required: true }),
-      pays: entree('Pays', { autocomplete: 'country-name', value: c.pays, required: true }),
       langue: entree('Langue des messages', { choix: [['fr', 'Français'], ['en', 'Anglais']], value: c.langue })
     };
+    N.relierPays({ pays: ch.pays.el, telephone: ch.telephone.el, quartier: ch.quartier.el, commune: ch.commune.el });
     const sansWa = h('input', { type: 'checkbox', checked: c.sansWhatsapp });
     zone.replaceChildren(formulaireMembre([...Object.values(ch).map(x => x.bloc), h('label.case', sansWa, 'Je n\'ai pas WhatsApp : m\'écrire par SMS'),
       h('p.aide', 'Le secrétaire vérifie votre demande avant de mettre votre fiche à jour.')], 'Envoyer la demande', async () => {
@@ -632,7 +642,7 @@ function mesCoordonnees(d, c) {
     ch.telephone.el.focus();
   };
   return h('section', h('h2', 'Mes coordonnées'),
-    h('dl.fiche-coordonnees', ligne('Téléphone', c.telephone), ligne('Courriel', c.courriel), ligne('Quartier', c.quartier), ligne('Commune', c.commune), ligne('Pays', c.pays),
+    h('dl.fiche-coordonnees', ligne('Téléphone', c.telephone), ligne('Courriel', c.courriel), ligne('Quartier', c.quartier), ligne(N.estGuinee(c.pays) ? 'Commune' : 'Ville', c.commune), ligne('Pays', c.pays),
       ligne('Messages', `${c.langue === 'en' ? 'En anglais' : 'En français'}, ${c.sansWhatsapp ? 'par SMS' : 'sur WhatsApp'}`)),
     demande?.statut === 0
       ? h('div.situation.moyen', h('strong', 'Correction en attente'), h('p', `Nouveau téléphone : ${demande.nouvelles.telephone}, ${demande.nouvelles.quartier}, ${demande.nouvelles.commune}, ${demande.nouvelles.pays}.`),
