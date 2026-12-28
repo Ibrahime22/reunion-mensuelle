@@ -511,3 +511,4 @@ header.titre .aide-page, .prochaine .aide-page { margin-left: auto; }
 .mis-en-avant { outline: 3px solid #E0662A !important; outline-offset: 3px; border-radius: 6px; position: relative; z-index: 50; }
 /* L'émargement garde le bouton « Encaisser » sur la même ligne */
 @media (min-width: 701px) { .presences li:has(> button) { grid-template-columns: auto minmax(10rem, 1fr) auto minmax(8rem, 1fr) auto; } }
+.qr-plus-tard { display: inline-flex; flex-direction: column; gap: .15rem; } .qr-plus-tard small { max-width: 22rem; }

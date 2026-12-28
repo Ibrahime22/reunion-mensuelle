@@ -1,7 +1,7 @@
 // Version 6.4 : réunion en cours pas à pas, encaissement rapide, relance des retards en série, rapport partagé, « À faire ».
 import * as N from './noyau.js';
 import { message, somme } from './messages.js';
-import { ongletPresences, ongletPoints, emargement } from './reunions.js';
+import { ongletPresences, ongletPoints, boutonQr } from './reunions.js';
 import { compterDemandes } from './demandes.js';
 const { h, api, bouton, champ, argent, annoncer, confirmer, session, aRole, Role, Presence, Statut } = N;
 
@@ -167,7 +167,7 @@ export async function seance(page) {
   page.append(
     h('header.titre', h('div', h('h1', 'Réunion en cours'), h('p.aide', `${N.dateLongue(r.date)}, de 8 h 30 à 10 h${r.lieu ? `, ${r.lieu}` : ''}. `, etat)),
       h('div.boutons', h('a.bouton', { href: `#/reunions/${r.id}` }, 'Fiche complète de la réunion'),
-        secretaire && r.statut === Statut.Planifiee && r.date === jour && bouton('Émargement par code QR', () => emargement(r)))),
+        secretaire && r.statut === Statut.Planifiee && boutonQr(r, jour))),
     h('ol.etapes-seance', ETAPES.map((t, i) => h('li', h('button', {
       type: 'button', 'aria-current': i === memoire.etape ? 'step' : null, class: fait[i] ? 'faite' : '', onclick: () => aller(i)
     }, h('span.numero', fait[i] ? '✓' : String(i + 1)), h('span', t))))),

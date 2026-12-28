@@ -75,7 +75,7 @@ async function detail(page, r, jour) {
     })]),
     h('div.boutons.gauche',
       r.statut === Statut.Planifiee && r.date <= jour && h('a.bouton.principal', { href: '#/seance' }, 'Réunion en cours, pas à pas'),
-      ecrit && r.statut === Statut.Planifiee && r.date === jour && bouton('Émargement par code QR', () => emargement(r)),
+      ecrit && r.statut === Statut.Planifiee && boutonQr(r, jour),
       bouton('Rapport complet (PDF)', () => N.document_(`rapport-reunion/${r.id}`, `rapport-reunion-${r.date}.pdf`)),
       bouton('Procès-verbal (PDF)', () => N.document_(`proces-verbal/${r.id}`, `proces-verbal-${r.date}.pdf`)),
       bouton('Copier l\'invitation', async () => {
@@ -230,6 +230,18 @@ function blocVotes(p, votes, saisie, apres) {
 }
 
 // ---------- Émargement par code QR ----------
+
+/**
+ * Le code QR ne s'ouvre que le jour de la réunion : un code scanné la veille, ou de chez soi, ne doit pas noter une présence.
+ * Avant, le bouton reste visible mais grisé, avec le jour où il s'ouvrira.
+ */
+export function boutonQr(r, jour) {
+  if (r.date === jour) return bouton('Émargement par code QR', () => emargement(r), { genre: 'principal' });
+  if (r.date < jour) return '';
+  return h('span.qr-plus-tard', bouton('Émargement par code QR', () => {}, { desactive: true }),
+    h('small.aide', `Le code QR s'affichera le jour de la réunion, ${N.dateLongue(r.date)}.`));
+}
+
 
 /** Plein écran : un code QR qui change toutes les 30 secondes, et le nombre de présents qui monte. */
 export async function emargement(r) {

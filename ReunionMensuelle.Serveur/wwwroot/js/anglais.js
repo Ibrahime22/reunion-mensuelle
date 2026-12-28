@@ -389,7 +389,7 @@ const MOTIFS = [
   [/^Présents : (\d+)\s+Absents : (\d+)\s+Excusés : (\d+)(?:\s+À saisir : (\d+))?$/, (_, a, b, c, d) => `Present: ${a}   Absent: ${b}   Excused: ${c}` + (d ? `   To record: ${d}` : '')],
   [/^Présences \((\d+)\)$/, 'Attendance ($1)'], [/^Points débattus \((\d+)\)$/, 'Topics ($1)'], [/^Retards \((\d+)\)$/, 'Overdue ($1)'],
   [/^Tout voir \((\d+)\)$/, 'See all ($1)'], [/^(\d+) membres?$/, (_, n) => `${n} member${n === '1' ? '' : 's'}`],
-  [/^(\d+) présents sur (\d+)$/, '$1 present of $2'], [/^(\d+) sur (\d+)$/, '$1 of $2'],
+  [/^(\d+) présents sur (\d+)$/, '$1 present of $2'], [/^(\d+) sur (\d+)$/, '$1 of $2'], [/^Le code QR s'affichera le jour de la réunion, (.+)\.$/, 'The QR code will appear on the day of the meeting, $1.'],
   [/^Durée prévue : (\d+) min sur (\d+), dépassement de (\d+) min$/, 'Planned duration: $1 min of $2, $3 min over'],
   [/^Durée prévue : (\d+) min sur (\d+), reste (\d+) min$/, 'Planned duration: $1 min of $2, $3 min left'],
   [/^(.+) h 30 à 10 h \(1 h 30\)\.$/, '8:30 to 10:00 a.m. (1 h 30).'], [/^8 h 30 à 10 h \(1 h 30\)\.$/, '8:30 to 10:00 a.m. (1 h 30).'],
