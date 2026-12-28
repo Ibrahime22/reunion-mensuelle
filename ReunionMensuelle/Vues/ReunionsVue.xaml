@@ -118,6 +118,17 @@
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="" Width="Auto">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Button Content="Encaisser" Padding="10,2" Margin="4,0"
+                                                            Command="{Binding DataContext.EncaisserCommande, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            Visibility="{Binding DataContext.PeutEncaisser, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Visible}}"
+                                                            AutomationProperties.Name="{Binding NomComplet, StringFormat='Encaisser {0}'}" />
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
                                         <DataGridTemplateColumn Header="Motif de l'absence" Width="*">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>

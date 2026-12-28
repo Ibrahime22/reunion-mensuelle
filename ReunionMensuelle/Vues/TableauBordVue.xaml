@@ -52,8 +52,8 @@
             </Border>
             <Border Grid.Column="2" Style="{StaticResource Bloc}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="À suivre" Style="{StaticResource TitreBloc}" />
-                    <TextBlock DockPanel.Dock="Top" Text="Aucune absence prolongée ni décision en retard." Style="{StaticResource Aide}"
+                    <TextBlock DockPanel.Dock="Top" Text="À faire" Style="{StaticResource TitreBloc}" />
+                    <TextBlock DockPanel.Dock="Top" Text="Rien n'attend : tout est à jour." Style="{StaticResource Aide}"
                                Visibility="{Binding AucuneAlerte, Converter={StaticResource Visible}}" />
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Alertes}">

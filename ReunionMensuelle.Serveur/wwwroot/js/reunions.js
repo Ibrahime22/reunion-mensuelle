@@ -3,6 +3,7 @@ import * as N from './noyau.js';
 import { graphique } from './graphique.js';
 import qrcode from './vendeur/qrcode.js';
 import { message, bilingue } from './messages.js';
+import { encaisserRapide, apresReunion } from './seance.js';
 const { h, api, bouton, champ, tableau, etat, annoncer, confirmer, session, aRole, Role, Presence, Statut } = N;
 
 const HORAIRE = '8 h 30 à 10 h', DUREE = 90;
@@ -66,14 +67,15 @@ async function detail(page, r, jour) {
         r.statut === Statut.Planifiee && r.date <= jour && bouton('Terminer la réunion', async () => {
           const reste = presences.filter(p => p.statut === null).length;
           if (!await confirmer('Terminer cette réunion ?', reste ? `Membres sans présence saisie : ${reste}. Ils seront comptés absents.` : 'Toutes les présences sont saisies.', 'Terminer la réunion')) return;
-          await api.Reunion.Terminer(r.id); apres('La réunion est terminée.');
+          await api.Reunion.Terminer(r.id); apres(); await apresReunion(r);
         }, { genre: 'principal' }))),
     h('div.ligne', lieu.el, ecrit && r.statut === Statut.Planifiee && [date.el, bouton('Déplacer', async () => {
       if (date.valeur === r.date) throw new N.Erreur('Choisissez d\'abord la nouvelle date.');
       await api.Reunion.Deplacer(r.id, date.valeur); apres('La réunion est déplacée.');
     })]),
     h('div.boutons.gauche',
-      ecrit && r.statut === Statut.Planifiee && r.date === jour && bouton('Émargement par code QR', () => emargement(r), { genre: 'principal' }),
+      r.statut === Statut.Planifiee && r.date <= jour && h('a.bouton.principal', { href: '#/seance' }, 'Réunion en cours, pas à pas'),
+      ecrit && r.statut === Statut.Planifiee && r.date === jour && bouton('Émargement par code QR', () => emargement(r)),
       bouton('Rapport complet (PDF)', () => N.document_(`rapport-reunion/${r.id}`, `rapport-reunion-${r.date}.pdf`)),
       bouton('Procès-verbal (PDF)', () => N.document_(`proces-verbal/${r.id}`, `proces-verbal-${r.date}.pdf`)),
       bouton('Copier l\'invitation', async () => {
@@ -96,12 +98,12 @@ async function detail(page, r, jour) {
         location.href = `mailto:?bcc=${adresses.map(encodeURIComponent).join(',')}&subject=${encodeURIComponent(`Réunion du ${N.dateLongue(r.date)}`)}&body=${encodeURIComponent(invitation())}`;
       })),
     N.onglets([
-      [`Présences (${presences.length})`, () => ongletPresences(r, presences, saisie, apres, new Set(membresActifs.filter(m => m.aPhoto).map(m => m.id)))],
+      [`Présences (${presences.length})`, () => ongletPresences(r, presences, saisie, apres, new Set(membresActifs.filter(m => m.aPhoto).map(m => m.id)), membresActifs)],
       [`Points débattus (${points.length})`, () => ongletPoints(r, points, votes, saisie, apres)]
     ], memoire)));
 }
 
-function ongletPresences(r, presences, saisie, apres, avecPhoto = new Set()) {
+export function ongletPresences(r, presences, saisie, apres, avecPhoto = new Set(), membres = null) {
   const bilan = h('p.bilan', { role: 'status' });
   const compter = () => {
     const n = s => presences.filter(p => p.statut === s).length, reste = n(null);
@@ -126,8 +128,12 @@ function ongletPresences(r, presences, saisie, apres, avecPhoto = new Set()) {
     };
     afficher();
     // La photo aide à reconnaître la personne au moment de l'émargement.
-    return h('li', N.vignette(p.nomComplet, avecPhoto.has(p.membreId) ? `photos/membre/${p.membreId}` : ''), h('span.qui', h('a', { href: `#/membres/${p.membreId}` }, p.nomComplet), h('span.code', p.code)), h('div.choix', { role: 'group', 'aria-label': `Présence de ${p.nomComplet}` }, choix), motif);
+    // Le trésorier encaisse sans quitter la liste : c'est souvent au moment de l'émargement que l'argent est remis.
+    const fiche = fiches?.get(p.membreId);
+    return h('li', N.vignette(p.nomComplet, avecPhoto.has(p.membreId) ? `photos/membre/${p.membreId}` : ''), h('span.qui', h('a', { href: `#/membres/${p.membreId}` }, p.nomComplet), h('span.code', p.code)), h('div.choix', { role: 'group', 'aria-label': `Présence de ${p.nomComplet}` }, choix), motif,
+      encaisse && fiche && bouton('Encaisser', () => encaisserRapide(fiche, () => N.rafraichir()), { titre: `Encaisser la cotisation de ${p.nomComplet}` }));
   };
+  const fiches = membres ? new Map(membres.map(m => [m.id, m])) : null, encaisse = aRole(Role.Tresorier) && r.statut !== Statut.Annulee;
   return h('div', h('div.outils', bilan, saisie && bouton('Marquer les autres présents', async () => { await api.Reunion.MarquerResteCommePresent(r.id); apres(); })),
     presences.length ? h('ul.presences', presences.map(ligne)) : h('p.vide', 'Personne n\'était encore membre à cette date.'));
 }
@@ -140,7 +146,7 @@ function fileDAttente() {
 
 const minutes = texte => { const m = Number(texte); if (!Number.isInteger(m) || texte.trim() === '') throw new N.Erreur('Écrivez la durée en minutes, par exemple 10.'); return m; };
 
-function ongletPoints(r, points, votes, saisie, apres) {
+export function ongletPoints(r, points, votes, saisie, apres) {
   const duree = h('p.bilan');
   const calculer = () => {
     const total = points.reduce((t, p) => t + p.minutes, 0), ecart = DUREE - total;
@@ -226,7 +232,7 @@ function blocVotes(p, votes, saisie, apres) {
 // ---------- Émargement par code QR ----------
 
 /** Plein écran : un code QR qui change toutes les 30 secondes, et le nombre de présents qui monte. */
-async function emargement(r) {
+export async function emargement(r) {
   const image = h('div.qr', { role: 'img', 'aria-label': 'Code QR d\'émargement' });
   const compte = h('p.compte-presents', { role: 'status' });
   const erreur = h('p.erreur', { role: 'alert' });

@@ -1,10 +1,10 @@
 // Service worker : le site s'ouvre sans Internet, et les notifications arrivent même application fermée.
 // Les fichiers du site sont toujours demandés d'abord au serveur (dernière version), puis pris dans la copie
 // gardée sur l'appareil si le réseau ne répond pas.
-const SITE = 'site-v10';
+const SITE = 'site-v11';
 const FICHIERS = [
   './', 'index.html', 'membre.html', 'style.css', 'manifest.webmanifest', 'manifest-membre.webmanifest',
-  'js/app.js', 'js/noyau.js', 'js/general.js', 'js/membres.js', 'js/reunions.js', 'js/argent.js', 'js/graphique.js', 'js/membre.js', 'js/messages.js', 'js/collectes.js', 'js/bureau.js', 'js/demandes.js',
+  'js/app.js', 'js/noyau.js', 'js/general.js', 'js/membres.js', 'js/reunions.js', 'js/argent.js', 'js/graphique.js', 'js/membre.js', 'js/messages.js', 'js/collectes.js', 'js/bureau.js', 'js/demandes.js', 'js/seance.js', 'js/aide.js',
   'js/vendeur/qrcode.js', 'js/langue.js', 'js/anglais.js', 'img/logo.svg', 'img/logo-clair.svg', 'img/tissu.svg', 'img/icone-192.png',
   'police/atkinson.woff2', 'police/atkinson-ext.woff2'
 ];

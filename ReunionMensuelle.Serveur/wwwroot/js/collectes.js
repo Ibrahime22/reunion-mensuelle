@@ -115,6 +115,9 @@ async function donner(k, l) {
   const reference = champ('Référence (Orange Money…)', { maxlength: 60 });
   if (!await N.formulaire('Encaisser un don', [h('p', `${l.nomComplet}, collecte « ${k.titre} ».`), montant.el, h('div.ligne', date.el, mode.el), reference.el], 'Encaisser')) return;
   await api.Caisse.Donner(k.id, l.membreId, date.valeur, N.lireMontant(montant.valeur), mode.valeur, reference.valeur);
-  annoncer(`Don de ${argent(N.lireMontant(montant.valeur))} encaissé.`);
+  annoncer(`Don de ${argent(N.lireMontant(montant.valeur))} encaissé.`, ['Annuler', async () => {
+    const don = (await api.Caisse.ListerDons(k.id)).filter(d => d.membreId === l.membreId && !d.annule).sort((a, b) => b.id - a.id)[0];
+    if (don) { await api.Caisse.AnnulerDon(don.id); annoncer('Le don est annulé.'); N.rafraichir(); }
+  }]);
   N.rafraichir();
 }

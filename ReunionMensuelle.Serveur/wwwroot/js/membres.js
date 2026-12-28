@@ -1,5 +1,6 @@
 // Membres : liste, inscription, fiche et dossier complet.
 import * as N from './noyau.js';
+import { annoncerPaiement } from './seance.js';
 import { message } from './messages.js';
 const { h, api, bouton, champ, tableau, etat, argent, annoncer, confirmer, session, aRole, Role } = N;
 
@@ -307,10 +308,7 @@ function reglerPeriode(m, dus, compte = []) {
   return h('section.bloc', h('h2', 'Encaisser un ou plusieurs mois, même d\'avance'), h('div.ligne', duree.el, de.el, a.el, date.el, mode.el, reference.el,
     bouton('Encaisser', async () => {
       const faits = await api.Cotisation.EncaisserPeriode(m.id, de.valeur + '-01', a.valeur + '-01', date.valeur, mode.valeur, mode.valeur === 'Comptant' ? '' : reference.valeur);
-      const total = argent(faits.reduce((t, v) => t + v.montant, 0));
-      const derniere = await dateReunion(faits.map(v => `${v.annee}-${String(v.mois).padStart(2, '0')}`).sort().at(-1));
-      if (await confirmer('Paiement enregistré', `${total} pour ${faits.length} mois.${derniere ? `\n${m.nomComplet} a payé jusqu'à la réunion du ${N.dateLongue(derniere)}.` : ''}`, 'Créer le reçu')) await recu(m, faits);
-      N.rafraichir();
+      await annoncerPaiement(m, faits); // « Reçu » et « Annuler » restent proposés 10 secondes
     }, { genre: 'principal' })),
     reunions,
     h('p.aide', 'Pour payer d\'avance, choisissez une durée ou les mois : le reçu indique la date de chaque réunion couverte. Pour Orange Money ou Mobile Money, recopiez la référence de la transaction (dans le SMS de confirmation) : une même référence ne peut pas être encaissée deux fois.'));

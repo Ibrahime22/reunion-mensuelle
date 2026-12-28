@@ -35,6 +35,7 @@ Logiciel complet pour gérer une association qui se réunit chaque mois : membre
 **Réunions**
 - Réunions de l'année créées automatiquement, compte à rebours, heure de Guinée en direct
 - Présences, absences excusées, alerte après plusieurs absences de suite
+- **Réunion en cours, pas à pas** : émargement, encaissements, points et votes, clôture et rapport partagé
 - Ordre du jour minuté, décisions avec responsable et échéance, procès-verbal PDF
 - **Rapport complet de chaque réunion** (PDF) : présences, cotisations et dépenses du jour, caisse avant et après, décisions et votes
 - Émargement par code QR (le code change toutes les 30 secondes)

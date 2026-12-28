@@ -338,6 +338,12 @@ export function iconeLune() {
   return svg;
 }
 
+/** Fenêtre à plusieurs choix : renvoie la clé du bouton touché, ou false pour « Plus tard ». */
+export const choisir = (titre, texte, choix, plusTard = 'Plus tard') =>
+  fenetre(titre, paragraphes(texte), fermer => [
+    h('button', { type: 'button', onclick: () => fermer(false) }, plusTard),
+    ...choix.map(([cle, t], i) => h('button' + (i === 0 ? '.principal' : ''), { type: 'button', onclick: () => fermer(cle) }, t))]);
+
 /** Petite fenêtre avec des champs : renvoie true si la personne valide. */
 export const formulaire = (titre, contenu, oui) =>
   fenetre(titre, contenu, fermer => [
@@ -346,11 +352,33 @@ export const formulaire = (titre, contenu, oui) =>
 
 let messageCourant;
 /** Court message de réussite, en bas de l'écran. */
-export function annoncer(texte) {
+/**
+ * Petit message en bas de l'écran. Avec une action (« Annuler », « Reçu »…), un bouton est ajouté
+ * et le message reste 10 secondes : on peut revenir sur ce qu'on vient de faire sans confirmation préalable.
+ */
+export function annoncer(texte, ...actions) {
   messageCourant?.remove();
-  const m = messageCourant = h('div.annonce', { role: 'status' }, texte);
+  const boutons = actions.filter(Boolean).map(([titre, faire]) => h('button.lien-annonce', { type: 'button', onclick: () => { m.remove(); essayer(faire); } }, titre));
+  const m = messageCourant = h('div.annonce' + (boutons.length ? '.avec-action' : ''), { role: 'status' }, h('span', texte), ...boutons);
   document.body.append(m);
-  setTimeout(() => m.remove(), 5000);
+  setTimeout(() => m.remove(), boutons.length ? 10000 : 5000);
+}
+
+/**
+ * Partage un document (rapport, reçu) : sur téléphone et tablette, la feuille de partage s'ouvre (WhatsApp, Messages, courriel…) ;
+ * sur ordinateur, le fichier est téléchargé, puis WhatsApp s'ouvre avec le texte, pour joindre le fichier à la main.
+ */
+export async function partagerDocument(chemin, nom, texte) {
+  const avecLangue = `${chemin}${chemin.includes('?') ? '&' : '?'}langue=${langue}`;
+  const blob = await (await echanger('documents/' + avecLangue)).blob();
+  const fichier = new File([blob], nom, { type: blob.type || 'application/pdf' });
+  if (navigator.canShare?.({ files: [fichier] })) {
+    try { await navigator.share({ files: [fichier], title: nom, text: texte }); return; }
+    catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  remettre(blob, nom);
+  window.open(`https://wa.me/?text=${encodeURIComponent(texte.replace(/\u00A0/g, ' '))}`, '_blank', 'noopener');
+  annoncer('Le PDF est téléchargé : joignez-le au message WhatsApp qui vient de s\'ouvrir.');
 }
 
 // ---------- Dates et montants ----------

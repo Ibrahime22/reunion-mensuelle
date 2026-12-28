@@ -35,6 +35,7 @@ Complete software for an association that meets every month: members, meetings, 
 **Meetings**
 - The year's meetings created automatically, countdown, live Guinea time
 - Attendance, excused absences, alert after several absences in a row
+- **Meeting in progress, step by step**: sign-in, payments, topics and votes, closing and shared report
 - Timed agenda, decisions with owner and due date, minutes as PDF
 - **Full report of each meeting** (PDF): attendance, dues and expenses of the day, cash before and after, decisions and votes
 - QR code attendance (the code changes every 30 seconds)

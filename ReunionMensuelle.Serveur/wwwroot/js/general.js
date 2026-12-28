@@ -3,27 +3,26 @@ import * as N from './noyau.js';
 import qrcode from './vendeur/qrcode.js';
 import { graphique, LEGENDE_COTISATIONS } from './graphique.js';
 import { barresCotisations, allerAuMois } from './argent.js';
-import { compterDemandes } from './demandes.js';
+import { listeAFaire, blocAFaire } from './seance.js';
 const { h, api, bouton, champ, tableau, etat, argent, annoncer, confirmer, session, Role } = N;
 
 export async function accueil(page) {
   const jour = N.aujourdhui(), a = N.annee(jour), m = N.moisDe(jour);
-  const [prochaine, membres, totaux, solde, assiduite, decisions, demandes] = await Promise.all([
-    api.Reunion.LireProchaine(), api.Membre.Lister(false), api.Cotisation.ListerTotaux(a), api.Caisse.LireSolde(), api.Reunion.ListerAssiduite(), api.Reunion.ChercherPoints('', true), compterDemandes()]);
+  const [prochaine, membres, totaux, solde, assiduite, decisions, aFaire] = await Promise.all([
+    api.Reunion.LireProchaine(), api.Membre.Lister(false), api.Cotisation.ListerTotaux(a), api.Caisse.LireSolde(), api.Reunion.ListerAssiduite(), api.Reunion.ChercherPoints('', true), listeAFaire()]);
   const dans = N.jours(jour, prochaine.date), ceMois = totaux[m - 1];
-  const aTraiter = [[demandes.paiements, 'paiement à confirmer', 'paiements à confirmer'], [demandes.absences, 'absence annoncée', 'absences annoncées'], [demandes.corrections, 'correction de coordonnées', 'corrections de coordonnées']]
-    .filter(([n]) => n).map(([n, un, plusieurs]) => `${n} ${n > 1 ? plusieurs : un}`);
   const alertes = [
-    ...(aTraiter.length ? [h('li', h('a', { href: '#/demandes' }, 'Demandes des membres'), ` : ${aTraiter.join(', ')}`)] : []),
     ...assiduite.filter(x => x.niveau === 2).map(x => h('li', h('a', { href: `#/membres/${x.membreId}` }, x.nomComplet), ` : ${x.absencesConsecutives} absences de suite`)),
     ...decisions.filter(d => d.point.echeance && d.point.echeance < jour).map(d => h('li', h('a', { href: '#/points' }, d.point.titre), ` : décision prévue le ${N.dateLongue(d.point.echeance)}`))];
+  // (les décisions en retard sont aussi comptées dans « À faire » ; ici, le détail de chacune)
 
   const annee = champ('Année', { value: String(a) }, { choix: Array.from({ length: a - 2016 }, (_, i) => [String(a - i), String(a - i)]) });
 
   page.append(
     h('section.prochaine', h('div', h('h1', `Prochaine réunion : ${N.dateLongue(prochaine.date)}`),
       h('p', `De 8 h 30 à 10 h, heure de Guinée, ${dans === 0 ? 'aujourd\'hui' : dans === 1 ? 'demain' : `dans ${dans} jours`}.${prochaine.lieu ? ` Lieu : ${prochaine.lieu}.` : ''}`)),
-      h('a.bouton', { href: `#/reunions/${prochaine.id}` }, 'Préparer l\'ordre du jour')),
+      dans === 0 ? h('a.bouton.principal', { href: '#/seance' }, 'Ouvrir la réunion en cours') : h('a.bouton', { href: `#/reunions/${prochaine.id}` }, 'Préparer l\'ordre du jour')),
+    blocAFaire(aFaire),
     h('dl.registre',
       h('div', h('dt', 'Somme totale de la réunion'), h('dd', argent(solde.enCaisse))),
       h('div', h('dt', `Cotisations de ${N.moisAnnee(a, m)}`), h('dd', argent(ceMois.collecte)), h('dd.note', `sur ${argent(ceMois.attendu)} attendus`)),

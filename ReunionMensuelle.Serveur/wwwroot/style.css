@@ -421,3 +421,93 @@ body:has(.barre-onglets) .annonce { z-index: 30; bottom: calc(5.5rem + env(safe-
 /* Aperçu de l'inscription depuis Excel : une fenêtre plus large, la liste défile */
 dialog:has(.apercu-import) { width: min(56rem, calc(100vw - 2rem)); }
 .apercu-import { max-height: 55vh; overflow: auto; }
+
+/* ---------- Version 6.4 : menu en groupes, barre en bas, À faire, réunion en cours, aide ---------- */
+.groupe-menu { display: flex; flex-direction: column; }
+.titre-groupe { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; min-height: 40px; margin-top: .35rem;
+  padding: .45rem 1.25rem; background: none; border: 0; border-radius: 0; color: #9FB7D6; font: inherit; font-size: .8rem; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; text-align: left; cursor: pointer; }
+.titre-groupe::after { content: '▾'; font-size: .9rem; transition: transform .15s; margin-left: auto; }
+.titre-groupe[aria-expanded=false]::after { transform: rotate(-90deg); }
+.titre-groupe:hover { color: #fff; background: none; }
+.liens-groupe { display: flex; flex-direction: column; }
+aside nav a { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.liens-groupe a { padding-left: 1.6rem; }
+.pastille { display: inline-flex; align-items: center; justify-content: center; min-width: 1.45rem; height: 1.45rem; padding: 0 .4rem; border-radius: 999px;
+  background: #E0662A; color: #fff; font-size: .8rem; font-weight: 700; letter-spacing: 0; text-transform: none; line-height: 1; }
+.titre-groupe .pastille { margin-left: auto; }
+.titre-groupe .pastille + * { margin-left: 0; }
+
+/* Barre en bas, sur téléphone */
+.barre-bas { display: none; }
+@media (max-width: 700px) {
+  .barre-bas { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; z-index: 20; left: 0; right: 0; bottom: 0;
+    background: var(--indigo); padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -2px 12px #0003; }
+  .barre-bas a, .barre-bas button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-height: 58px;
+    padding: .3rem .2rem; color: #C9D7EA; background: none; border: 0; border-radius: 0; font: inherit; font-size: .78rem; text-decoration: none; }
+  .barre-bas .icone { font-size: 1.35rem; line-height: 1; }
+  .barre-bas a[aria-current] { color: #fff; font-weight: 700; box-shadow: inset 0 3px 0 var(--vert); }
+  .barre-bas .pastille { position: absolute; top: .3rem; left: calc(50% + .45rem); min-width: 1.2rem; height: 1.2rem; font-size: .7rem; }
+  .colonne { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .annonce { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  /* De gros boutons, faciles à toucher debout */
+  #page button, #page .bouton { min-height: 48px; }
+  .choix button { min-height: 52px; font-size: 1.05rem; }
+  header.titre .boutons { width: 100%; } header.titre .boutons > * { flex: 1 1 auto; }
+}
+
+/* À faire (accueil) */
+.a-faire { border: 2px solid var(--action); border-radius: 8px; padding: 1rem 1.25rem; background: var(--surface); }
+.a-faire h2 { margin-bottom: .5rem; }
+.a-faire ul { list-style: none; padding: 0; display: grid; gap: .1rem; }
+.a-faire li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; padding: .55rem 0; border-bottom: 1px solid var(--filet); }
+.a-faire li:last-child { border-bottom: 0; }
+.a-faire li > a, .a-faire li > span:not(.compteur) { flex: 1 1 14rem; font-weight: 600; }
+.a-faire li.urgent { background: var(--moyen-fond); margin: 0 -.6rem; padding-inline: .6rem; border-radius: 6px; }
+.compteur { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; height: 2rem; padding: 0 .45rem; border-radius: 999px;
+  background: var(--action); color: #fff; font-weight: 700; }
+.compteur.point { background: var(--moyen-plein); }
+
+/* Recherche qui agit */
+.resultats li.membre-trouve { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding-right: .5rem; }
+.resultats li.membre-trouve > a:first-child { flex: 1 1 12rem; }
+.actions-trouve { display: flex; gap: .3rem; }
+.actions-trouve button, .actions-trouve a.petit { min-height: 34px; padding: .2rem .6rem; font-size: .9rem; width: auto; display: inline-flex; align-items: center; }
+.resultats .actions-trouve a.petit { color: var(--lien); }
+
+/* Message avec « Annuler » ou « Reçu » */
+.annonce.avec-action { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; z-index: 40; }
+.lien-annonce { background: none; border: 1px solid #ffffff80; color: #fff; min-height: 34px; padding: .2rem .8rem; border-radius: 4px; font: inherit; font-weight: 700; width: auto; cursor: pointer; }
+.lien-annonce:hover { background: #ffffff22; }
+
+/* Réunion en cours */
+.etapes-seance { list-style: none; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; counter-reset: none; }
+.etapes-seance button { width: 100%; display: flex; align-items: center; gap: .6rem; min-height: 52px; padding: .5rem .8rem; text-align: left;
+  background: var(--fond); border: 2px solid var(--filet); border-radius: 8px; color: var(--encre); font: inherit; font-weight: 600; }
+.etapes-seance button[aria-current] { border-color: var(--action); background: var(--survol); }
+.etapes-seance .numero { display: inline-flex; align-items: center; justify-content: center; width: 1.9rem; height: 1.9rem; flex: none; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--bord); font-weight: 700; }
+.etapes-seance .faite .numero { background: var(--bien-plein); border-color: var(--bien-plein); color: #fff; }
+.etapes-seance button[aria-current] .numero { border-color: var(--action); }
+@media (max-width: 700px) { .etapes-seance { grid-template-columns: repeat(2, 1fr); } }
+.navigation-etapes { margin-top: 1.25rem; justify-content: space-between; }
+.encaissements li { grid-template-columns: auto minmax(10rem, 1fr) auto auto; }
+@media (max-width: 700px) { .encaissements li { grid-template-columns: auto 1fr; } .encaissements li > button { grid-column: 1 / -1; } }
+.presences li > button { justify-self: start; }
+.bilan-seance { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; margin-bottom: 1.25rem; }
+.bilan-seance div { background: var(--fond); border-radius: 8px; padding: .75rem 1rem; }
+.bilan-seance dt { color: var(--encre-douce); font-size: .9rem; } .bilan-seance dd { margin: .2rem 0 0; font-size: 1.2rem; font-weight: 700; }
+.relance h3 { margin: .3rem 0; } .relance .progression { color: var(--encre-douce); }
+.message-pret { white-space: pre-wrap; font: inherit; background: var(--fond); border-radius: 6px; padding: .75rem 1rem; max-height: 14rem; overflow: auto; }
+
+/* Aide « ? » et visite guidée */
+.aide-page { width: 2.4rem; min-width: 2.4rem; height: 2.4rem; min-height: 2.4rem !important; padding: 0; border-radius: 50%; font-weight: 700; font-size: 1.1rem; flex: none; }
+header.titre .aide-page, .prochaine .aide-page { margin-left: auto; }
+.visite { position: fixed; z-index: 60; width: min(340px, calc(100vw - 24px)); background: var(--surface); color: var(--encre); border: 2px solid var(--action);
+  border-radius: 10px; padding: 1rem 1.1rem; box-shadow: 0 12px 36px #0005; }
+.visite.au-centre { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); }
+.visite .progression { display: block; font-size: .85rem; color: var(--encre-douce); margin-bottom: .3rem; }
+.visite .boutons { margin-top: .8rem; justify-content: flex-end; }
+.mis-en-avant { outline: 3px solid #E0662A !important; outline-offset: 3px; border-radius: 6px; position: relative; z-index: 50; }
+/* L'émargement garde le bouton « Encaisser » sur la même ligne */
+@media (min-width: 701px) { .presences li:has(> button) { grid-template-columns: auto minmax(10rem, 1fr) auto minmax(8rem, 1fr) auto; } }

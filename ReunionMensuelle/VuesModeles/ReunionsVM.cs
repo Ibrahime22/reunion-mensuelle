@@ -95,6 +95,12 @@ public sealed class ReunionsVM : Page
         AnneePrecedente = Cmd(() => ChangerAnnee(-1));
         AnneeSuivante = Cmd(() => ChangerAnnee(1));
         TousPresentsCommande = Cmd(() => { Services.Reunions.MarquerResteCommePresent(Id); ChargerDetail(); });
+        // Le trésorier encaisse depuis la liste de présence : le dossier du membre s'ouvre sur ses cotisations.
+        EncaisserCommande = Cmd<PresenceVM>(p =>
+        {
+            if (Services.Membres.Lister(true).FirstOrDefault(m => m.Id == p.MembreId) is { } membre)
+                Dialogue.OuvrirDossier(new DossierVM(Services, Dialogue, membre, Parametres));
+        });
         TerminerCommande = Cmd(Terminer);
         AnnulerCommande = Cmd(Annuler);
         RouvrirCommande = Cmd(() => { Services.Reunions.Rouvrir(Id); Recharger(Id); });
@@ -127,6 +133,8 @@ public sealed class ReunionsVM : Page
     public int Annee => _annee;
     public IReadOnlyList<LigneReunion> Liste { get; private set; } = [];
     public IReadOnlyList<PresenceVM> Presences { get; private set; } = [];
+    public ICommand EncaisserCommande { get; }
+    public bool PeutEncaisser => Services.Moi.Role is Role.President or Role.Tresorier;
     public IReadOnlyList<PointVM> Points { get; private set; } = [];
 
     public LigneReunion? Selection

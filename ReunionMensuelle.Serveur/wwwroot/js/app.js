@@ -5,14 +5,24 @@ import { membres, inscription, dossier } from './membres.js';
 import { reunions, points, assiduite, chercherPoints } from './reunions.js';
 import { cotisations, caisse } from './argent.js';
 import { bureau } from './bureau.js';
-import { demandes } from './demandes.js';
+import { demandes, compterDemandes } from './demandes.js';
+import { seance, encaisserRapide } from './seance.js';
+import { aideDeLaPage, visiteGuidee } from './aide.js';
 const { h, api, bouton, champ, session, Role } = N;
 
 const MENU = [
-  ['accueil', 'Accueil', accueil], ['membres', 'Membres', (p, id) => id ? dossier(p, id) : membres(p)], ['demandes', 'Demandes des membres', demandes], ['reunions', 'Réunions', reunions],
+  ['accueil', 'Accueil', accueil], ['seance', 'Réunion en cours', seance],
+  ['membres', 'Membres', (p, id) => id ? dossier(p, id) : membres(p)], ['demandes', 'Demandes des membres', demandes], ['reunions', 'Réunions', reunions],
   ['points', 'Points et décisions', points], ['cotisations', 'Cotisations', cotisations], ['caisse', 'Caisse', caisse], ['assiduite', 'Assiduité', assiduite],
   ['bureau', 'Annonces et bureau', bureau],
   ['journal', 'Journal', journal], ['administrateurs', 'Administrateurs', administrateurs], ['parametres', 'Paramètres', parametres]
+];
+/** Le menu en quatre groupes : on trouve plus vite, et un groupe qu'on n'utilise pas reste replié. */
+const GROUPES = [
+  ['reunion', 'Réunion', ['seance', 'reunions', 'points', 'assiduite']],
+  ['argent', 'Argent', ['cotisations', 'caisse']],
+  ['membres', 'Membres', ['membres', 'demandes', 'bureau']],
+  ['reglages', 'Réglages', ['administrateurs', 'journal', 'parametres']]
 ];
 const racine = document.getElementById('application');
 let passage = 0;
@@ -99,18 +109,58 @@ function charpente() {
         recherche(), rebours(), horloge(), reglagesAffichage(), choixLangue(), basculer)),
     h('aside',
       h('nav', { 'aria-label': 'Menu principal', onclick: e => { if (e.target.closest('a')) ouvrir(false); } },
-        MENU.filter(([cle]) => cle !== 'administrateurs' || session.moi.role === Role.President).map(([cle, titre]) => h('a', { href: '#/' + cle, 'data-cle': cle }, titre))),
+        h('a', { href: '#/accueil', 'data-cle': 'accueil' }, 'Accueil'), GROUPES.map(groupeDuMenu)),
       h('div.compte-menu', h('p', h('strong', session.moi.nomComplet), h('span', N.NOMS_ROLES[session.moi.role])),
         bouton('Se déconnecter', async () => {
           const reste = N.saisiesEnAttente().length;
           if (reste && !await N.confirmer('Des saisies ne sont pas encore envoyées', `${reste} saisie(s) faite(s) sans Internet attendent la connexion. Si vous vous déconnectez maintenant, elles seront perdues.`, 'Se déconnecter quand même', 'danger')) return;
           ouvrir(false); await N.seDeconnecter(); localStorage.removeItem('saisies-hors-ligne'); location.hash = ''; await connexion();
         }))),
-    h('div.colonne', bandeau, h('main', { id: 'page', tabindex: -1 }), N.piedDePage(session.parametres.nomGroupe)));
+    h('div.colonne', bandeau, h('main', { id: 'page', tabindex: -1 }), N.piedDePage(session.parametres.nomGroupe)),
+    // Sur téléphone : les écrans les plus utilisés en bas, à portée du pouce.
+    h('nav.barre-bas', { 'aria-label': 'Raccourcis' },
+      [['accueil', 'Accueil', '⌂'], ['seance', 'Réunion', '◎'], ['cotisations', 'Argent', '¤'], ['membres', 'Membres', '☺']].map(([cle, t, icone]) =>
+        h('a', { href: '#/' + cle, 'data-cle': cle }, h('span.icone', { 'aria-hidden': 'true' }, icone), h('span', t), h('span.pastille', { hidden: true }))),
+      h('button', { type: 'button', onclick: () => ouvrir(!document.body.classList.contains('menu-ouvert')) }, h('span.icone', { 'aria-hidden': 'true' }, '☰'), h('span', 'Menu'))));
   majBandeau();
   // Le menu de côté commence sous l'en-tête, dont la hauteur change avec la largeur de l'écran.
   const entete = racine.querySelector('.entete-site');
   new ResizeObserver(() => document.documentElement.style.setProperty('--haut', `${entete.offsetHeight}px`)).observe(entete);
+}
+
+function groupeDuMenu([id, titre, cles]) {
+  const liens = cles.filter(c => c !== 'administrateurs' || session.moi.role === Role.President).map(c => MENU.find(m => m[0] === c))
+    .map(([cle, t]) => h('a', { href: '#/' + cle, 'data-cle': cle }, h('span', t), h('span.pastille', { hidden: true })));
+  let ouvert = true;
+  try { ouvert = (localStorage.getItem('menu-' + id) ?? (id === 'reglages' && session.moi.role === Role.Verificateur ? 'non' : 'oui')) === 'oui'; } catch { /* navigation privée */ }
+  const liste = h('div.liens-groupe', { id: 'groupe-' + id, hidden: !ouvert }, liens);
+  const titreBouton = h('button.titre-groupe', {
+    type: 'button', 'aria-expanded': String(ouvert), 'aria-controls': 'groupe-' + id, onclick: () => {
+      const oui = liste.hidden;
+      liste.hidden = !oui;
+      titreBouton.setAttribute('aria-expanded', String(oui));
+      try { localStorage.setItem('menu-' + id, oui ? 'oui' : 'non'); } catch { /* navigation privée */ }
+    }
+  }, h('span', titre), h('span.pastille', { hidden: true }));
+  return h('div.groupe-menu', { 'data-groupe': id }, titreBouton, liste);
+}
+
+/** Petits chiffres dans le menu : ce qui attend une réponse (demandes des membres, inscriptions à valider). */
+let derniersCompteurs = 0;
+async function majPastilles() {
+  if (!session.moi || Date.now() - derniersCompteurs < 15000) return;
+  derniersCompteurs = Date.now();
+  try {
+    const [d, inscriptions] = await Promise.all([compterDemandes(), N.aRole(Role.Secretaire) ? api.Membre.ListerInscriptions() : []]);
+    const parCle = { demandes: (N.aRole(Role.Tresorier) ? d.paiements : 0) + (N.aRole(Role.Secretaire) ? d.absences + d.corrections : 0), membres: inscriptions.length };
+    const total = parCle.demandes + parCle.membres;
+    document.querySelectorAll('[data-cle] .pastille').forEach(p => {
+      const cle = p.parentElement.dataset.cle, n = cle === 'membres' && p.closest('.barre-bas') ? total : parCle[cle] ?? 0;
+      p.hidden = !n; p.textContent = String(n);
+    });
+    const groupe = document.querySelector('[data-groupe="membres"] .titre-groupe .pastille');
+    if (groupe) { groupe.hidden = !total; groupe.textContent = String(total); }
+  } catch { /* sans réseau : on garde les derniers chiffres */ }
 }
 
 // ---------- Sans Internet ----------
@@ -277,7 +327,7 @@ function choixLangue() {
 function recherche() {
   let membres = null;
   const resultats = h('ul.resultats', { hidden: true });
-  const champ = h('input', { type: 'search', placeholder: 'Rechercher partout', 'aria-label': 'Rechercher partout : membres, points et décisions', autocomplete: 'off' });
+  const champ = h('input', { type: 'search', placeholder: 'Chercher un membre, un point…', 'aria-label': 'Rechercher partout : membres, points et décisions', autocomplete: 'off' });
   const fermer = () => { resultats.hidden = true; };
   const ouvrir = action => { fermer(); champ.value = ''; document.body.classList.remove('menu-ouvert'); action(); };
   const charger = async () => { membres ??= await api.Membre.Lister(true); };
@@ -288,17 +338,22 @@ function recherche() {
     if (!t) return fermer();
     const trouves = membres.filter(m => N.contient([m.code, m.nomComplet, m.telephone.replace(/\D/g, '')].join(' '), t)).slice(0, 6);
     resultats.replaceChildren(
-      ...trouves.map(m => h('li', h('a', { href: `#/membres/${m.id}`, onclick: () => ouvrir(() => {}) }, h('strong', m.nomComplet), h('span', m.code + (m.dateDepart ? ', ancien membre' : ''))))),
+      // Chaque membre trouvé propose tout de suite ses actions : encaisser, écrire sur WhatsApp, ouvrir le dossier.
+      ...trouves.map(m => h('li.membre-trouve', h('a', { href: `#/membres/${m.id}`, onclick: () => ouvrir(() => {}) }, h('strong', m.nomComplet), h('span', m.code + (m.dateDepart ? ', ancien membre' : ''))),
+        h('span.actions-trouve',
+          !m.dateDepart && N.aRole(Role.Tresorier) && h('button', { type: 'button', onclick: () => ouvrir(() => N.essayer(() => encaisserRapide(m))) }, 'Encaisser'),
+          !m.dateDepart && !m.sansWhatsapp && h('button', { type: 'button', onclick: () => ouvrir(() => N.essayer(() => N.whatsapp(m.telephone, m.pays, `Bonjour ${m.prenom},\n\n`))) }, 'WhatsApp'),
+          h('a.petit', { href: `#/membres/${m.id}`, onclick: () => ouvrir(() => {}) }, 'Dossier')))),
       h('li', h('a', { href: '#/points', onclick: e => { e.preventDefault(); ouvrir(() => chercherPoints(t)); } }, h('strong', `Chercher « ${t} »`), h('span', 'dans les points et décisions'))));
     resultats.hidden = false;
   }));
   champ.addEventListener('keydown', e => {
     if (e.key === 'Escape') fermer();
-    if (e.key === 'ArrowDown' && !resultats.hidden) { e.preventDefault(); resultats.querySelector('a')?.focus(); }
+    if (e.key === 'ArrowDown' && !resultats.hidden) { e.preventDefault(); resultats.querySelector('a, button')?.focus(); }
     if (e.key === 'Enter') { e.preventDefault(); resultats.querySelector('a')?.click(); }
   });
   resultats.addEventListener('keydown', e => {
-    const liens = [...resultats.querySelectorAll('a')], i = liens.indexOf(document.activeElement);
+    const liens = [...resultats.querySelectorAll('a, button')], i = liens.indexOf(document.activeElement);
     if (e.key === 'ArrowDown') { e.preventDefault(); liens[Math.min(i + 1, liens.length - 1)]?.focus(); }
     if (e.key === 'ArrowUp') { e.preventDefault(); (i <= 0 ? champ : liens[i - 1]).focus(); }
     if (e.key === 'Escape') { fermer(); champ.focus(); }
@@ -315,7 +370,14 @@ async function afficher({ garder = false } = {}) {
   const ceci = ++passage;
   const [, cle = '', id] = location.hash.split('/');
   const entree = MENU.find(m => m[0] === cle) ?? (cle === 'inscription' ? ['membres', 'Inscrire un membre', inscription] : MENU[0]);
-  document.querySelectorAll('aside nav a').forEach(a => { if (a.dataset.cle === entree[0]) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  const groupeCourant = GROUPES.find(g => g[2].includes(entree[0]))?.[0];
+  document.querySelectorAll('aside nav a, nav.barre-bas a').forEach(a => {
+    const actif = a.dataset.cle === entree[0] || (a.closest('.barre-bas') && GROUPES.find(g => g[2].includes(a.dataset.cle))?.[0] === groupeCourant && groupeCourant);
+    if (actif) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  // Le groupe de la page ouverte se déplie, pour qu'on voie où l'on est.
+  const liste = document.getElementById('groupe-' + groupeCourant);
+  if (liste?.hidden) { liste.hidden = false; liste.previousElementSibling?.setAttribute('aria-expanded', 'true'); }
   document.title = `${entree[1]}, ${session.parametres.nomGroupe}`;
   const principal = document.getElementById('page');
   principal.setAttribute('aria-busy', 'true');
@@ -335,8 +397,12 @@ async function afficher({ garder = false } = {}) {
     const ouverts = [...principal.querySelectorAll('details')].map(d => d.open), volets = page.querySelectorAll('details');
     if (ouverts.length === volets.length) volets.forEach((d, i) => { d.open = ouverts[i]; });
   }
+  // Le bouton « ? » de chaque page ouvre une aide courte sur ce qu'on peut y faire.
+  page.querySelector('header.titre, section.prochaine')?.append(aideDeLaPage(entree[0]));
   principal.replaceChildren(page);
   principal.removeAttribute('aria-busy');
+  majPastilles();
+  if (!garder) visiteGuidee();
   if (!garder) N.animerChiffres(page);
   relireProchaine(); // une réunion a pu être déplacée ou terminée
   window.scrollTo(0, garder ? position : 0);

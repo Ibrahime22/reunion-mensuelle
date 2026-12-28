@@ -643,6 +643,13 @@ const MOTS_V62 = {
   'Montré aux membres dans leur espace pour payer leurs cotisations. Laissez vide pour ne pas l\'afficher.': 'Shown to members in their space to pay their dues. Leave empty to hide it.'
 };
 MOTIFS.push(
+  [/^(.+) encaissés pour (.+?)(?:, jusqu'à la réunion du (.+))?\.$/, (_, m, n, d) => `${m} recorded for ${n}${d ? `, up to the meeting of ${d}` : ''}.`],
+  [/^Le paiement de (.+) est annulé\.$/, 'The payment of $1 is cancelled.'], [/^(\d+) sur (\d+)$/, '$1 of $2'],
+  [/^Encaisser : (.+)$/, 'Record payment: $1'], [/^Relancer les (\d+) retards, l'un après l'autre$/, 'Remind the $1 members behind, one after the other'],
+  [/^(\d+) mois de retard, (.+)$/, '$1 months behind, $2'], [/^Les (\d+) mois en retard \((.+)\)$/, 'The $1 overdue months ($2)'], [/^Le mois en retard \((.+)\)$/, 'The overdue month ($1)'],
+  [/^(\d+) présents · (\d+) en retard · (.+) à recevoir des présents$/, '$1 present · $2 behind · $3 due from those present'],
+  [/^(\d+) (rappels préparés|rappel préparé)\.$/, (_, n) => `${n} reminder${n === '1' ? '' : 's'} prepared.`],
+  [/^(\d+) sur (\d+) \((.+)\)$/, '$1 of $2 ($3)'], [/^Dans (\d+) jours$/, 'In $1 days'],
   [/^(\d+) membres?, dont (\d+) à l'extérieur du pays$/, (_, n, d) => `${n} member${n === '1' ? '' : 's'}, including ${d} outside the country`],
   [/^Toute l'année (\d{4})$/, 'The whole year $1'], [/^En (\d{4})$/, 'In $1'],
   [/^(\d+) membres? prêts? à inscrire$/, (_, n) => `${n} member${n === '1' ? '' : 's'} ready to register`],
@@ -713,7 +720,38 @@ const MOTS_V63 = {
   'Président, trésorier, secrétaire ou vérificateur : choisissez un membre déjà inscrit, ou écrivez le nom d\'une autre personne.': 'President, treasurer, secretary or auditor: choose a registered member, or type another person\'s name.'
 };
 
-const DICTIONNAIRE = new Map(Object.entries({ ...MOTS, ...MOTS_V6, ...MOTS_V61, ...MOTS_V62, ...MOTS_V63 }).map(([fr, en]) => [fr.trim(), en]));
+// ---------- Version 6.4 : menu en groupes, À faire, réunion en cours, aide ----------
+const MOTS_V64 = {
+  'Réunion': 'Meeting', 'Argent': 'Money', 'Réglages': 'Settings', 'Menu': 'Menu', 'Raccourcis': 'Shortcuts', 'Réunion en cours': 'Meeting in progress',
+  'Chercher un membre, un point…': 'Find a member, a topic…', 'Encaisser': 'Record payment', 'WhatsApp': 'WhatsApp', 'Dossier': 'File',
+  'À faire': 'To do', 'Rien n\'attend : tout est à jour.': 'Nothing is waiting: everything is up to date.', 'Relancer': 'Send reminders',
+  'Réunion aujourd\'hui : ouvrir la réunion en cours': 'Meeting today: open the meeting in progress', 'Ouvrir la réunion en cours': 'Open the meeting in progress',
+  'paiement Orange Money à confirmer': 'Orange Money payment to confirm', 'paiements Orange Money à confirmer': 'Orange Money payments to confirm',
+  'inscription à valider': 'registration to approve', 'inscriptions à valider': 'registrations to approve',
+  'absence annoncée à excuser': 'announced absence to excuse', 'absences annoncées à excuser': 'announced absences to excuse',
+  'correction de coordonnées à valider': 'contact correction to approve', 'corrections de coordonnées à valider': 'contact corrections to approve',
+  'décision en retard': 'overdue decision', 'décisions en retard': 'overdue decisions',
+  'membre en retard de cotisation': 'member behind on dues', 'membres en retard de cotisation': 'members behind on dues',
+  'Émargement': 'Sign-in', 'Encaissements': 'Payments', 'Points et votes': 'Topics and votes', 'Clôture': 'Closing',
+  'Fiche complète de la réunion': 'Full meeting page', 'Réunion en cours, pas à pas': 'Meeting in progress, step by step',
+  'Payer d\'avance': 'Pay in advance', 'À jour': 'Up to date', 'Absents en retard': 'Absent members behind on dues',
+  'Notez d\'abord les présences (étape 1).': 'First record attendance (step 1).', 'Seuls le trésorier et le président encaissent. Vous voyez ici qui est à jour.': 'Only the treasurer and the president record payments. Here you can see who is up to date.',
+  'Présences à noter': 'Attendance to record', 'Points débattus': 'Topics discussed', 'Membres en retard de cotisation': 'Members behind on dues',
+  'La réunion est terminée.': 'The meeting is finished.', 'Partager le rapport': 'Share the report', 'Télécharger le rapport (PDF)': 'Download the report (PDF)',
+  'Télécharger le PDF': 'Download the PDF', 'Plus tard': 'Later', 'La réunion est terminée': 'The meeting is finished',
+  'La réunion pourra être terminée le jour même.': 'The meeting can be finished on the day itself.', 'Le secrétaire ou le président termine la réunion.': 'The secretary or the president finishes the meeting.',
+  'Combien de mois ?': 'How many months?', 'Relancer les retards': 'Remind members behind on dues', 'Ouvrir WhatsApp': 'Open WhatsApp', 'Envoyer par SMS': 'Send by SMS',
+  'Précédent': 'Previous', 'Suivant': 'Next', 'C\'était le dernier.': 'That was the last one.', 'Fermer': 'Close',
+  'Pour chaque membre, le message est prêt dans sa langue. Ouvrez WhatsApp (ou envoyez le SMS), envoyez-le, puis revenez ici et touchez « Suivant ».': 'For each member, the message is ready in their language. Open WhatsApp (or send the SMS), send it, then come back here and tap “Next”.',
+  'Tous les membres sont à jour : personne à relancer.': 'All members are up to date: no one to remind.',
+  'Aide sur cette page': 'Help on this page', 'Revoir la visite guidée': 'See the guided tour again', 'Compris': 'Got it', 'Visite guidée': 'Guided tour',
+  'Passer la visite': 'Skip the tour', 'Terminer': 'Finish', 'Reçu': 'Receipt',
+  'Le PDF est téléchargé : joignez-le au message WhatsApp qui vient de s\'ouvrir.': 'The PDF is downloaded: attach it to the WhatsApp message that just opened.',
+  'Seuls le trésorier et le président encaissent les cotisations.': 'Only the treasurer and the president record dues.',
+  'L\'opération est introuvable : annulez-la dans la liste.': 'The transaction cannot be found: cancel it in the list.', 'L\'opération est annulée.': 'The transaction is cancelled.', 'Le don est annulé.': 'The donation is cancelled.'
+};
+
+const DICTIONNAIRE = new Map(Object.entries({ ...MOTS, ...MOTS_V6, ...MOTS_V61, ...MOTS_V62, ...MOTS_V63, ...MOTS_V64 }).map(([fr, en]) => [fr.trim(), en]));
 
 /** Traduit un texte affiché ; un texte inconnu (donnée, nom) reste tel quel. */
 export function traduire(texte) {

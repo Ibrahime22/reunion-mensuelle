@@ -1,5 +1,26 @@
 # Historique des versions
 
+## 6.4.0 — décembre 2026
+
+Plus fluide et plus simple à prendre en main :
+
+- **Réunion en cours, pas à pas** : un seul écran en quatre étapes (émargement, encaissements, points et votes, clôture), ouvert depuis l'accueil le jour de la réunion
+- **Encaisser depuis la liste de présence** et depuis la recherche : le paiement s'ouvre dans une petite fenêtre (mois en retard ou paiement d'avance, avec les dates des réunions couvertes)
+- **Rapport partagé à la fin de la réunion** : « Terminer la réunion » propose de partager le rapport complet (feuille de partage du téléphone, ou WhatsApp sur ordinateur)
+- **Accueil « À faire »** selon le rôle : paiements Orange Money à confirmer, inscriptions à valider, absences annoncées, corrections, décisions en retard, retards à relancer
+- **Relance des retards en série** : les messages WhatsApp ou SMS prêts l'un après l'autre, dans la langue de chaque membre
+- **Recherche qui agit** : Encaisser, WhatsApp ou Dossier directement depuis les résultats
+- **« Annuler » après une action** (paiement, opération de caisse, don) pendant 10 secondes, au lieu d'une confirmation avant
+- **Menu en quatre groupes** (Réunion, Argent, Membres, Réglages), repliables, avec un chiffre pour ce qui attend une réponse
+- **Téléphone** : barre en bas pour le bureau, gros boutons faciles à toucher
+- **Visite guidée** à la première connexion de chaque administrateur, et **aide « ? »** sur chaque page
+- Version Windows : « À faire » sur le tableau de bord, « Encaisser » dans la liste de présence
+
+### Qualité
+
+- 64 tests des règles (xUnit)
+- 113 étapes de parcours dans le navigateur (Playwright)
+
 ## 6.3.0 — décembre 2026
 
 - **Inscription depuis Excel** : modèle à télécharger avec exactement les champs du formulaire, réimport avec vérification de chaque ligne (champs obligatoires, doublons, dates, montants) ; les lignes correctes sont inscrites d'un coup, les autres sont signalées. Fichiers .xlsx (Excel, LibreOffice, Google Sheets) et .csv

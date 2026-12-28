@@ -181,8 +181,21 @@ public sealed class TableauBordVM(Services services, IDialogue dialogue, Action<
 
         var absents = Services.Reunions.ListerAssiduite().Where(a => a.Niveau == NiveauAssiduite.NeVientPlus).ToList();
         var retards = Services.Reunions.ChercherPoints("", true).Where(p => p.Point.Echeance < Aujourdhui).ToList();
+        // À faire, selon le rôle : ce qui attend une réponse vient en premier.
+        bool A(Role r) => Services.Moi.Role == Role.President || Services.Moi.Role == r;
+        string N(int n, string un, string plusieurs) => n == 0 ? "" : $"{n} {(n > 1 ? plusieurs : un)}";
+        var aFaire = new[]
+        {
+            jours == 0 && A(Role.Secretaire) ? "Réunion aujourd'hui : ouvrez la page Réunions pour l'émargement" : "",
+            A(Role.Tresorier) ? N(Services.Cotisations.ListerPaiementsDeclares().Count, "paiement Orange Money à confirmer", "paiements Orange Money à confirmer") : "",
+            A(Role.Secretaire) ? N(Services.Membres.ListerInscriptions().Count, "inscription à valider", "inscriptions à valider") : "",
+            A(Role.Secretaire) ? N(Services.Reunions.ListerAbsencesAnnoncees().Count, "absence annoncée à excuser", "absences annoncées à excuser") : "",
+            A(Role.Secretaire) ? N(Services.Membres.ListerCorrections().Count, "correction de coordonnées à valider", "corrections de coordonnées à valider") : "",
+            A(Role.Tresorier) ? N(Services.Cotisations.ListerRetards().Count, "membre en retard de cotisation", "membres en retard de cotisation") : ""
+        }.Where(x => x != "");
         Alertes =
         [
+            .. aFaire,
             .. absents.Select(a => $"{a.NomComplet} ({a.Code}) : {a.AbsencesConsecutives} absences de suite"),
             .. retards.Select(p => $"Décision en retard, prévue le {Calendrier.DateCourte(p.Point.Echeance!.Value)} : {p.Point.Titre}")
         ];

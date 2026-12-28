@@ -1,5 +1,6 @@
 // Cotisations et caisse.
 import * as N from './noyau.js';
+import { relancerRetards } from './seance.js';
 import { graphique, LEGENDE_COTISATIONS, LEGENDE_CAISSE } from './graphique.js';
 import { etatCotisation, payerAmende, etatAmende } from './membres.js';
 import { message, somme } from './messages.js';
@@ -45,7 +46,9 @@ export async function cotisations(page) {
       return h('span.encaisser', montant, bouton('Encaisser', async () => {
         if (!date.valeur) throw new N.Erreur('Choisissez la date du paiement.');
         const v = await api.Cotisation.Verser(l.membreId, memoire.annee, memoire.mois, N.lireMontant(montant.value), date.valeur, mode.valeur);
-        annoncer(`${argent(v.montant)} encaissés pour ${l.nomComplet}.`);
+        annoncer(`${argent(v.montant)} encaissés pour ${l.nomComplet}.`, ['Annuler', async () => {
+          await api.Cotisation.AnnulerVersement(v.id); annoncer(`Le paiement de ${l.nomComplet} est annulé.`); N.rafraichir();
+        }]);
         N.rafraichir();
       }));
     };
@@ -82,6 +85,7 @@ export async function cotisations(page) {
         ], totaux))],
       [`Retards (${retards.length})`, () => h('div',
         h('p.aide', retards.length ? `Total à recevoir : ${argent(retards.reduce((t, r) => t + r.montant, 0))}. « Rappel WhatsApp » ouvre un message déjà écrit : relisez-le, puis envoyez-le. Pour un membre sans WhatsApp, le rappel part par SMS.` : 'Tous les membres sont à jour.'),
+        retards.length > 1 && h('div.boutons.gauche', bouton(`Relancer les ${retards.length} retards, l'un après l'autre`, relancerRetards, { genre: 'principal' })),
         retards.length ? tableau([
           { t: 'Identifiant', v: r => h('span.code', r.code) },
           { t: 'Membre', v: r => h('a', { href: `#/membres/${r.membreId}` }, r.nomComplet) },
@@ -235,8 +239,13 @@ export async function caisse(page) {
     const categorie = champ('Catégorie', { list: 'categories-caisse', placeholder: 'Fêtes et cérémonies' });
     return h('div', listeCategories('categories-caisse'),
       ecrit && h('section.bloc', h('h2', 'Nouvelle opération'), h('div.ligne', type.el, date.el, libelle.el, categorie.el, montant.el, bouton('Ajouter', async () => {
+        const texte = libelle.valeur.trim(), annee = N.annee(date.valeur);
         await api.Caisse.AjouterOperation(date.valeur, type.valeur === '1', libelle.valeur, N.lireMontant(montant.valeur), categorie.valeur);
-        annoncer('L\'opération est ajoutée. Pour une dépense, joignez la photo de la facture dans la liste.');
+        annoncer('L\'opération est ajoutée. Pour une dépense, joignez la photo de la facture dans la liste.', ['Annuler', async () => {
+          const derniere = (await api.Caisse.Lister(annee)).filter(o => o.libelle === texte && !o.annule).sort((a, b) => b.id - a.id)[0];
+          if (!derniere) throw new N.Erreur('L\'opération est introuvable : annulez-la dans la liste.');
+          await api.Caisse.Annuler(derniere.id); annoncer('L\'opération est annulée.'); N.rafraichir();
+        }]);
         memoireCaisse.annee = N.annee(date.valeur);
         N.rafraichir();
       }, { genre: 'principal' }))),
