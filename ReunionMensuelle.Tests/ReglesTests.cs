@@ -1267,4 +1267,34 @@ public sealed class ReglesTests
             Essai.Actif = false;
         }
     }
+
+    [Fact]
+    public void Un_membre_peut_declarer_un_paiement_en_especes()
+    {
+        var awa = Inscrire("Awa", new(2026, 11, 1));
+        var jeton = Connecte(awa);
+        Refuse(() => DemandesMembres.DeclarerPaiement(_bd, jeton, 1, "Comptant", new string('x', 61), new(2026, 12, 20), () => _maintenant));
+        var message = DemandesMembres.DeclarerPaiement(_bd, jeton, 1, "Comptant", "", new(2026, 12, 20), () => _maintenant); // pas de référence
+        Assert.Contains("espèces", message);
+        DemandesMembres.DeclarerPaiement(_bd, jeton, 2, "Comptant", "Mamadou le trésorier", new(2026, 12, 20), () => _maintenant);
+        var t = Pour(Role.Tresorier).Cotisations;
+        var premier = t.ListerPaiementsDeclares().Single(d => d.Reference == "");
+        var faits = t.ConfirmerPaiement(premier.Id);
+        Assert.All(faits, v => Assert.Equal(("Comptant", ""), (v.Mode, v.Reference)));
+        var second = t.ListerPaiementsDeclares().Single();
+        Assert.Equal("Mamadou le trésorier", second.Reference);
+        Assert.Single(t.ConfirmerPaiement(second.Id)); // décembre seulement (novembre déjà payé), sans conflit de référence
+    }
+
+    [Fact]
+    public void Le_membre_est_prevenu_d_une_amende()
+    {
+        var awa = Inscrire("Awa", new(2026, 1, 1));
+        Avis(); // vide la file
+        _s.Caisse.AjouterAmende(awa.Id, new(2026, 12, 20), "Retard à la réunion", 5_000m);
+        var avis = Avis().Single(a => a.MembreId == awa.Id);
+        Assert.Contains("Amende de 5", avis.TexteFr);
+        Assert.Contains("Retard à la réunion", avis.TexteFr);
+        Assert.StartsWith("Fine of", avis.TexteEn);
+    }
 }

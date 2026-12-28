@@ -1,5 +1,10 @@
 # Historique des versions
 
+## 6.5.1 — décembre 2026
+
+- **Paiement en espèces déclaré par le membre** : dans « Payer ma cotisation », le membre choisit Orange Money, Mobile Money ou « En espèces (comptant) » ; pour les espèces, pas de référence, seulement à qui l'argent a été remis (facultatif). Le trésorier confirme quand il a bien reçu l'argent ; le versement est enregistré « Comptant » avec son reçu
+- **Amendes visibles par le membre** : carte rouge « Mes amendes » sur l'accueil de son espace, détail et total en haut de « Mes cotisations », amendes réglées gardées en historique, notification dès qu'une amende est ajoutée (à la main ou à la fin de la réunion pour une absence non excusée)
+
 ## 6.5.0 — décembre 2026
 
 - **Site d'essai** (`https://essai.votre-domaine`) : membres fictifs, réunion du mois chaque jour et toute la journée, données à part du vrai site ; bandeau « Site d'essai » partout et bouton « Recommencer l'essai » (les comptes du bureau sont gardés)

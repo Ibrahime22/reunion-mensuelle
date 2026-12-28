@@ -645,7 +645,8 @@ const MOTS_V62 = {
 MOTIFS.push(
   [/^(.+) encaissés pour (.+?)(?:, jusqu'à la réunion du (.+))?\.$/, (_, m, n, d) => `${m} recorded for ${n}${d ? `, up to the meeting of ${d}` : ''}.`],
   [/^Le paiement de (.+) est annulé\.$/, 'The payment of $1 is cancelled.'], [/^(\d+) sur (\d+)$/, '$1 of $2'],
-  [/^Encaisser : (.+)$/, 'Record payment: $1'], [/^Cotisations (\d{4})$/, '$1 dues'], [/^sur les (\d+) dernières réunions$/, 'over the last $1 meetings'],
+  [/^Encaisser : (.+)$/, 'Record payment: $1'], [/^Total à régler : (.+)$/, 'Total to pay: $1'], [/^(\d+) amendes à régler$/, '$1 fines to pay'],
+  [/^Amende à régler : (.+)$/, 'Fine to pay: $1'], [/^Amendes réglées \((\d+)\)$/, 'Paid fines ($1)'], [/^Réglée le (.+)$/, 'Paid on $1'], [/^En espèces, remis à (.+)$/, 'Cash, given to $1'], [/^, remis à (.+)$/, ', given to $1'], [/^Cotisations (\d{4})$/, '$1 dues'], [/^sur les (\d+) dernières réunions$/, 'over the last $1 meetings'],
   [/^(.+) sur (.+) attendus$/, '$1 of $2 expected'], [/^dont (\d+) inscrits? en (\d{4})$/, 'including $1 joined in $2'], [/^aucune nouvelle inscription en (\d{4})$/, 'no new member in $1'],
   [/^(\d+) mois de retard$/, '$1 months late'], [/^Comme fin (\d{4})$/, 'Same as end of $1'], [/^([+−]) (.+) depuis fin (\d{4})$/, '$1 $2 since end of $3'],
   [/^pour (\d+) mois$/, 'for $1 months'],
@@ -765,6 +766,16 @@ const MOTS_V64 = {
 
 // ---------- Version 6.5 : site d'essai, paiement reçu, tableau de bord ----------
 const MOTS_V65 = {
+  'Mes amendes': 'My fines', 'Amendes à régler': 'Fines to pay', 'Amendes': 'Fines', 'À payer au trésorier.': 'To be paid to the treasurer.', 'Voir le détail': 'See details',
+  'À payer au trésorier, en espèces ou par Orange Money': 'To be paid to the treasurer, in cash or by Orange Money', ' au ': ' to ',
+  '. Il la marque payée ; elle disparaît alors de cette liste.': '. They mark it paid; it then disappears from this list.',
+  'Payer ma cotisation': 'Pay my dues', 'Par Orange Money, Mobile Money ou en espèces.': 'By Orange Money, Mobile Money or cash.', 'Comment avez-vous payé ?': 'How did you pay?',
+  'En espèces (comptant)': 'Cash', 'Remis à (facultatif)': 'Given to (optional)', 'Le trésorier, ou un autre membre du bureau': 'The treasurer, or another committee member',
+  'La personne du bureau à qui vous avez donné l\'argent.': 'The committee member you gave the money to.',
+  'Remettez l\'argent au trésorier (ou à un membre du bureau), à la réunion ou en main propre.': 'Give the money to the treasurer (or a committee member), at the meeting or in person.',
+  'Déclarez-le ici : le trésorier le confirme quand il l\'a bien reçu.': 'Declare it here: the treasurer confirms once the money is received.',
+  'Votre reçu apparaît ensuite dans « Mes versements ».': 'Your receipt then appears in “My payments”.', 'En espèces': 'Cash',
+  'Vérifiez sur le téléphone du trésorier que le paiement est bien arrivé (même montant, même référence) avant de confirmer ; pour un paiement en espèces, que l\'argent a bien été remis. La confirmation enregistre les versements et le reçu.': 'Check on the treasurer\'s phone that the payment arrived (same amount, same reference) before confirming; for a cash payment, that the money was handed over. Confirming records the payments and the receipt.',
   'Réunion d\'essai en cours': 'Test meeting in progress',
   'La santé du groupe sur une page : somme en caisse, part des cotisations reçues cette année, présence moyenne, membres actifs.': 'The health of the group on one page: cash, share of this year\'s dues received, average attendance, active members.',
   'Les graphiques montrent la caisse année par année, la présence aux 12 dernières réunions et les cotisations par année. « Membres à surveiller » liste ceux qui ne viennent plus ou ont 3 mois de retard et plus, avec un bouton pour leur écrire.': 'The charts show cash year by year, attendance at the last 12 meetings and dues by year. “Members to watch” lists those who no longer come or are 3 months or more behind, with a button to write to them.',

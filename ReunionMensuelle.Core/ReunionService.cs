@@ -68,6 +68,7 @@ internal sealed partial class ReunionService(Contexte c) : IReunionService
         requetes.AddRange(nouvelles.Select(p => new Requete(
             "INSERT INTO amende (membre_id, date, motif, montant_cents, reunion_id) VALUES ($m, $d, $t, $c, $r)",
             ("$m", p.MembreId), ("$d", Iso(r.Date)), ("$t", $"Absence non excusée, réunion du {Iso(r.Date)}"), ("$c", Montant.EnCents(amende)), ("$r", id))));
+        requetes.AddRange(nouvelles.Select(p => CaisseService.AvisAmende(c, p.MembreId, $"absence non excusée, réunion du {Iso(r.Date)}", amende)));
         // Une présence corrigée après coup annule l'amende pas encore payée.
         requetes.Add(new("UPDATE amende SET annulee = 1 WHERE reunion_id = $r AND annulee = 0 AND operation_id IS NULL "
             + "AND NOT EXISTS (SELECT 1 FROM presence WHERE reunion_id = $r AND membre_id = amende.membre_id AND statut = 0)", ("$r", id)));

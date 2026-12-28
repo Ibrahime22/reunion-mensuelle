@@ -59,7 +59,16 @@ internal sealed partial class CaisseService
         if (date > c.Aujourdhui) throw new ErreurMetier("La date ne peut pas être dans le futur.");
         c.Executer("Amende", $"{m.Code} {m.NomComplet} : {motif.Trim()}, {Montant.Nombre(montant)}", new Requete(
             "INSERT INTO amende (membre_id, date, motif, montant_cents) VALUES ($m, $d, $t, $c)",
-            ("$m", membreId), ("$d", Iso(date)), ("$t", motif.Trim()), ("$c", Montant.EnCents(montant))));
+            ("$m", membreId), ("$d", Iso(date)), ("$t", motif.Trim()), ("$c", Montant.EnCents(montant))),
+            AvisAmende(c, membreId, motif.Trim(), montant));
+    }
+
+    /// <summary>Le membre est prévenu sur son téléphone : l'amende s'affiche aussi en haut de son espace.</summary>
+    internal static Requete AvisAmende(Contexte c, long membreId, string motif, decimal montant)
+    {
+        var somme = Montant.Afficher(montant, ParametresEnBase.Lire(c.Bd).Devise);
+        return Avis.Pour(membreId, $"Amende de {somme} : {motif}. À régler auprès du trésorier ; elle est dans votre espace.",
+            $"Fine of {somme}: {motif}. To be paid to the treasurer; it is shown in your space.", c.Maintenant());
     }
 
     public void PayerAmende(long id, DateOnly date, string mode)

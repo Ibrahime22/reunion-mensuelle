@@ -34,18 +34,22 @@ export async function demandes(page) {
     h('p.aide', 'Les membres envoient ces demandes depuis leur espace. Ils voient votre réponse dans leur espace et reçoivent une notification s\'ils les ont activées.'),
 
     h('section.bloc', h('h2', paiements.length ? `Paiements à confirmer (${paiements.length})` : 'Paiements à confirmer'),
-      h('p.aide', 'Vérifiez sur le téléphone du trésorier que le paiement est bien arrivé (même montant, même référence) avant de confirmer. La confirmation enregistre les versements et le reçu.'),
+      h('p.aide', 'Vérifiez sur le téléphone du trésorier que le paiement est bien arrivé (même montant, même référence) avant de confirmer ; pour un paiement en espèces, que l\'argent a bien été remis. La confirmation enregistre les versements et le reçu.'),
       paiements.length ? h('ul.liste-demandes', paiements.map(p => h('li', qui(p),
         h('div', h('strong', argent(p.montant)), h('span', ` pour ${periode(p.premierMois, p.dernierMois)}`),
-          h('p.aide', `${p.operateur}, référence `, h('span.code', { translate: 'no' }, p.reference), `, payé le ${N.dateLongue(p.date)}`)),
+          p.operateur === 'Comptant'
+            ? h('p.aide', h('strong', 'En espèces'), p.reference ? `, remis à ${p.reference}` : '', `, le ${N.dateLongue(p.date)}`)
+            : h('p.aide', `${p.operateur}, référence `, h('span.code', { translate: 'no' }, p.reference), `, payé le ${N.dateLongue(p.date)}`)),
         tresorier ? h('div.boutons.gauche',
           bouton('Confirmer le paiement', async () => {
-            if (!await N.confirmer(`Confirmer le paiement de ${p.nomComplet} ?`, `${argent(p.montant)} reçus par ${p.operateur} (référence ${p.reference}) pour ${periode(p.premierMois, p.dernierMois)}.`, 'Confirmer le paiement')) return;
+            if (!await N.confirmer(`Confirmer le paiement de ${p.nomComplet} ?`, p.operateur === 'Comptant'
+              ? `${argent(p.montant)} reçus en espèces${p.reference ? ` (remis à ${p.reference})` : ''} pour ${periode(p.premierMois, p.dernierMois)}. Confirmez seulement si l'argent a bien été remis.`
+              : `${argent(p.montant)} reçus par ${p.operateur} (référence ${p.reference}) pour ${periode(p.premierMois, p.dernierMois)}.`, 'Confirmer le paiement')) return;
             await api.Cotisation.ConfirmerPaiement(p.id);
             annoncer(`Paiement de ${p.nomComplet} enregistré.`);
             N.rafraichir();
           }, { genre: 'principal' }),
-          bouton('Refuser', () => refuser(`Refuser le paiement de ${p.nomComplet} ?`, `${argent(p.montant)}, référence ${p.reference}.`, m => api.Cotisation.RefuserPaiement(p.id, m))))
+          bouton('Refuser', () => refuser(`Refuser le paiement de ${p.nomComplet} ?`, p.operateur === 'Comptant' ? `${argent(p.montant)} en espèces.` : `${argent(p.montant)}, référence ${p.reference}.`, m => api.Cotisation.RefuserPaiement(p.id, m))))
           : h('p.aide', 'Le trésorier confirme les paiements.'))))
         : vide('Aucun paiement à confirmer.')),
 

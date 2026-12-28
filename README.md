@@ -27,7 +27,8 @@ Logiciel complet pour gérer une association qui se réunit chaque mois : membre
 
 **Espace du membre (téléphone)**
 - Onglets Accueil, Cotisations, Réunions, Documents, Profil ; application installable sur l'écran d'accueil
-- Paiement Orange Money / Mobile Money déclaré par le membre, confirmé par le trésorier, reçu automatique
+- Paiement Orange Money, Mobile Money ou en espèces déclaré par le membre, confirmé par le trésorier, reçu automatique
+- Amendes à régler affichées sur l'accueil du membre, avec notification
 - Absence annoncée à l'avance, correction de coordonnées validée par le secrétaire
 - Relevé annuel PDF, procès-verbaux et décisions, agenda .ics avec rappel la veille
 - Notifications (vote, annonce, rappel, paiement confirmé), appareils connectés et « Se déconnecter partout »

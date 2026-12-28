@@ -25,7 +25,9 @@ public sealed record AvisMembre(long Id, long? MembreId, string TexteFr, string 
 public static class DemandesMembres
 {
     private const string FormatQuand = "yyyy-MM-dd HH:mm:ss";
-    private static readonly string[] Operateurs = ["Orange Money", "Mobile Money"];
+    private static readonly string[] Operateurs = ["Orange Money", "Mobile Money", Comptant];
+    /// <summary>Argent remis en main propre : pas de référence de transaction, seulement à qui il a été remis (facultatif).</summary>
+    internal const string Comptant = "Comptant";
 
     /// <summary>Membre connecté (lien ou session), ou erreur « reconnectez-vous ».</summary>
     private static (Membre Membre, Contexte Contexte, Services Services) Moi(BaseDeDonnees bd, string jeton, Func<DateTime> maintenant)
@@ -51,26 +53,41 @@ public static class DemandesMembres
     public static string DeclarerPaiement(BaseDeDonnees bd, string jeton, int nombreMois, string operateur, string reference, DateOnly date, Func<DateTime> maintenant)
     {
         var (m, c, _) = Moi(bd, jeton, maintenant);
-        if (!Operateurs.Contains(operateur)) throw new ErreurMetier("Choisissez Orange Money ou Mobile Money.");
-        reference = CotisationService.VerifierReference(bd, reference);
-        if (reference.Length < 4) throw new ErreurMetier("Écrivez la référence de la transaction reçue par SMS (au moins 4 caractères).");
-        if (bd.Nombre("SELECT COUNT(*) FROM declaration_paiement WHERE statut <> 2 AND reference = $r COLLATE NOCASE", ("$r", reference)) > 0)
-            throw new ErreurMetier("Cette référence a déjà été déclarée.");
+        if (!Operateurs.Contains(operateur)) throw new ErreurMetier("Choisissez Orange Money, Mobile Money ou espèces.");
+        if (operateur == Comptant)
+        {
+            // En espèces : « reference » dit à qui l'argent a été remis. Le trésorier confirme quand il l'a bien reçu.
+            reference = (reference ?? "").Trim();
+            if (reference.Length > 60) throw new ErreurMetier("Le nom est trop long (60 caractères au plus).");
+        }
+        else
+        {
+            reference = CotisationService.VerifierReference(bd, reference);
+            if (reference.Length < 4) throw new ErreurMetier("Écrivez la référence de la transaction reçue par SMS (au moins 4 caractères).");
+            if (bd.Nombre("SELECT COUNT(*) FROM declaration_paiement WHERE statut <> 2 AND reference = $r COLLATE NOCASE", ("$r", reference)) > 0)
+                throw new ErreurMetier("Cette référence a déjà été déclarée.");
+        }
         if (bd.Nombre("SELECT COUNT(*) FROM declaration_paiement WHERE membre_id = $m AND statut = 0", ("$m", m.Id)) >= 3)
             throw new ErreurMetier("Vous avez déjà trois paiements en attente de confirmation. Attendez que le trésorier les confirme.");
         if (date > c.Aujourdhui || date < c.Aujourdhui.AddDays(-60)) throw new ErreurMetier("La date du paiement doit être dans les 60 derniers jours.");
         var (premier, dernier, montant) = CotisationService.Preparer(c, m.Id, nombreMois);
         var mois = premier == dernier ? Calendrier.MoisAnneeMinuscule(premier.Year, premier.Month)
             : $"{Calendrier.MoisAnneeMinuscule(premier.Year, premier.Month)} à {Calendrier.MoisAnneeMinuscule(dernier.Year, dernier.Month)}";
-        c.Executer("Paiement déclaré par un membre", $"{m.Code} {m.NomComplet} : {Montant.Nombre(montant)}, {mois}, {operateur} {reference} (à confirmer)", new Requete(
+        c.Executer("Paiement déclaré par un membre", $"{m.Code} {m.NomComplet} : {Montant.Nombre(montant)}, {mois}, {Decrire(operateur, reference)} (à confirmer)", new Requete(
             """
             INSERT INTO declaration_paiement (membre_id, premier, dernier, montant_cents, operateur, reference, date, quand)
             VALUES ($m, $p, $d, $montant, $o, $r, $date, $q)
             """,
             ("$m", m.Id), ("$p", Iso(premier)), ("$d", Iso(dernier)), ("$montant", Montant.EnCents(montant)), ("$o", operateur), ("$r", reference),
             ("$date", Iso(date)), ("$q", maintenant().ToString(FormatQuand, CultureInfo.InvariantCulture))));
-        return "Votre paiement est déclaré. Le trésorier va le vérifier ; votre reçu apparaîtra ensuite dans « Mes cotisations ».";
+        return operateur == Comptant
+            ? "Votre paiement en espèces est déclaré. Le trésorier le confirmera quand il aura bien reçu l'argent ; votre reçu apparaîtra ensuite dans « Mes cotisations »."
+            : "Votre paiement est déclaré. Le trésorier va le vérifier ; votre reçu apparaîtra ensuite dans « Mes cotisations ».";
     }
+
+    /// <summary>« Orange Money PP12.34 », ou « Comptant, remis à Mamadou ».</summary>
+    internal static string Decrire(string operateur, string reference) =>
+        operateur == Comptant ? (reference == "" ? "en espèces" : $"en espèces, remis à {reference}") : $"{operateur} {reference}";
 
     public static void AnnulerPaiement(BaseDeDonnees bd, string jeton, long id, Func<DateTime> maintenant)
     {
@@ -78,7 +95,7 @@ public static class DemandesMembres
         var d = LirePaiements(bd, "WHERE d.id = $i AND d.membre_id = $m", ("$i", id), ("$m", m.Id)).FirstOrDefault()
             ?? throw new ErreurMetier("Ce paiement n'existe plus.");
         if (d.Statut != StatutDemande.EnAttente) throw new ErreurMetier("Ce paiement a déjà été traité par le trésorier.");
-        c.Executer("Paiement déclaré retiré par le membre", $"{m.Code} {m.NomComplet} : {d.Operateur} {d.Reference}",
+        c.Executer("Paiement déclaré retiré par le membre", $"{m.Code} {m.NomComplet} : {Decrire(d.Operateur, d.Reference)}",
             new Requete("DELETE FROM declaration_paiement WHERE id = $i", ("$i", id)));
     }
 
@@ -323,15 +340,17 @@ internal sealed partial class CotisationService
     {
         var d = DemandesMembres.LirePaiements(c.Bd, "WHERE d.id = $i", ("$i", id)).FirstOrDefault() ?? throw new ErreurMetier("Ce paiement n'existe plus.");
         if (d.Statut != StatutDemande.EnAttente) throw new ErreurMetier("Ce paiement a déjà été traité.");
-        var reference = VerifierReference(c.Bd, d.Reference);
+        var especes = d.Operateur == DemandesMembres.Comptant;
+        var reference = especes ? "" : VerifierReference(c.Bd, d.Reference);
         VerifierDate(c, d.Date);
         var donnees = Charger(d.MembreId);
         var lignes = Enumerable.Range(Calendrier.Periode(d.PremierMois), Calendrier.Periode(d.DernierMois) - Calendrier.Periode(d.PremierMois) + 1)
             .Select(p => donnees.Ligne(donnees.Membres[0], p)).Where(l => l.Reste > 0).ToList();
         if (lignes.Count == 0) throw new ErreurMetier("Ces mois sont déjà payés. Refusez cette déclaration en expliquant pourquoi.");
         var total = lignes.Sum(l => l.Reste);
-        var fr = $"Paiement confirmé : {Montant.Afficher(total, ParametresEnBase.Lire(c.Bd).Devise)} ({d.Operateur} {d.Reference}). Merci ! Votre reçu est dans votre espace.";
-        var en = $"Payment confirmed: {Montant.Afficher(total, ParametresEnBase.Lire(c.Bd).Devise)} ({d.Operateur} {d.Reference}). Thank you! Your receipt is in your space.";
+        var detail = especes ? "en espèces" : $"{d.Operateur} {d.Reference}";
+        var fr = $"Paiement confirmé : {Montant.Afficher(total, ParametresEnBase.Lire(c.Bd).Devise)} ({detail}). Merci ! Votre reçu est dans votre espace.";
+        var en = $"Payment confirmed: {Montant.Afficher(total, ParametresEnBase.Lire(c.Bd).Devise)} ({(especes ? "cash" : detail)}). Thank you! Your receipt is in your space.";
         return Ecrire(lignes[0], lignes.Select(l => (Calendrier.Periode(l.Annee, l.Mois), l.Reste)).ToList(), d.Date, d.Operateur, reference,
             [new Requete("UPDATE declaration_paiement SET statut = 1 WHERE id = $i", ("$i", id)), Avis.Pour(d.MembreId, fr, en, c.Maintenant())]);
     }
@@ -342,9 +361,9 @@ internal sealed partial class CotisationService
         if (d.Statut != StatutDemande.EnAttente) throw new ErreurMetier("Ce paiement a déjà été traité.");
         motif = (motif ?? "").Trim();
         if (motif == "") throw new ErreurMetier("Écrivez pourquoi : le membre verra ce motif.");
-        c.Executer("Paiement déclaré refusé", $"{d.Code} {d.NomComplet} : {d.Operateur} {d.Reference}, {motif}",
+        c.Executer("Paiement déclaré refusé", $"{d.Code} {d.NomComplet} : {DemandesMembres.Decrire(d.Operateur, d.Reference)}, {motif}",
             new Requete("UPDATE declaration_paiement SET statut = 2, motif = $m WHERE id = $i", ("$i", id), ("$m", motif)),
-            Avis.Pour(d.MembreId, $"Paiement non confirmé ({d.Operateur} {d.Reference}) : {motif}", $"Payment not confirmed ({d.Operateur} {d.Reference}): {motif}", c.Maintenant()));
+            Avis.Pour(d.MembreId, $"Paiement non confirmé ({DemandesMembres.Decrire(d.Operateur, d.Reference)}) : {motif}", $"Payment not confirmed ({(d.Operateur == DemandesMembres.Comptant ? "cash" : $"{d.Operateur} {d.Reference}")}): {motif}", c.Maintenant()));
     }
 }
 

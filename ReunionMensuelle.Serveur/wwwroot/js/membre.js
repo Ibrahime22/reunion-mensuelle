@@ -230,15 +230,30 @@ async function emarger(jeton) {
 
 /** Amendes dues et prêt en cours, avec la prochaine échéance. */
 function amendesEtPrets(d, mois) {
-  const dues = d.amendes.filter(a => a.due), prets = d.prets.filter(p => p.reste > 0);
-  if (!dues.length && !prets.length) return '';
-  return h('section', h('h2', 'Amendes et prêt'),
-    dues.length > 0 && h('ul.releve', dues.map(a => h('li', h('span', a.motif, h('small', `Le ${a.date}`)), h('strong', argent(a.montant))))),
+  const dues = d.amendes.filter(a => a.due), reglees = d.amendes.filter(a => !a.annulee && a.payeeLe), prets = d.prets.filter(p => p.reste > 0);
+  if (!dues.length && !reglees.length && !prets.length) return '';
+  const total = dues.reduce((t, a) => t + a.montant, 0);
+  return h('section.amendes-membre', h('h2', dues.length ? 'Amendes à régler' : prets.length ? 'Amendes et prêt' : 'Amendes'),
+    dues.length > 0 && h('div.situation.mal', h('strong', `Total à régler : ${argent(total)}`),
+      h('p', 'À payer au trésorier, en espèces ou par Orange Money', d.numeroPaiement ? [' au ', h('strong.numero', { translate: 'no' }, d.numeroPaiement)] : '', '. Il la marque payée ; elle disparaît alors de cette liste.')),
+    dues.length > 0 && h('ul.releve', dues.map(a => h('li', h('span', a.motif, h('small', `Le ${N.dateLongue(a.date)}`)), h('strong', argent(a.montant))))),
+    reglees.length > 0 && h('details', h('summary', `Amendes réglées (${reglees.length})`),
+      h('ul.releve', reglees.map(a => h('li', h('span', a.motif, h('small', `Réglée le ${N.dateLongue(a.payeeLe)}`)), h('span', argent(a.montant)))))),
     prets.map(p => {
       const e = p.echeancier.find(x => !x.reglee);
       return h('div.situation', h('strong', `Prêt : reste ${argent(p.reste)} sur ${argent(p.montant)}`),
         e && h('p', `Prochaine échéance : ${mois(e)}, ${argent(e.montant - e.paye)}.`));
     }));
+}
+
+/** Carte de l'accueil : les amendes à régler, pour que le membre les voie tout de suite. */
+function carteAmendes(d) {
+  const dues = (d.amendes ?? []).filter(a => a.due);
+  if (!dues.length) return '';
+  return h('section.carte.mal', h('p.etiquette-carte', 'Mes amendes'), h('p.chiffre', argent(dues.reduce((t, a) => t + a.montant, 0))),
+    h('p', dues.length > 1 ? `${dues.length} amendes à régler` : `Amende à régler : ${dues[0].motif}`),
+    h('p.aide', 'À payer au trésorier.'),
+    h('button', { type: 'button', onclick: () => changerOnglet('cotisations') }, 'Voir le détail'));
 }
 
 /** Statuts, règlement intérieur… ajoutés par le secrétaire. */
@@ -434,7 +449,7 @@ function accueil(d) {
   const dus = resteDu(d), reste = dus.reduce((t, l) => t + l.reste, 0);
   const prochaine = d.reunionsAVenir?.[0];
   const enAttente = [
-    ...(d.paiementsDeclares ?? []).filter(x => x.statut === 0).map(x => `Paiement de ${argent(x.montant)} (${x.operateur}) : en attente de confirmation`),
+    ...(d.paiementsDeclares ?? []).filter(x => x.statut === 0).map(x => `Paiement de ${argent(x.montant)} (${x.operateur === 'Comptant' ? 'en espèces' : x.operateur}) : en attente de confirmation`),
     ...(d.reunionsAVenir ?? []).filter(r => r.monAbsence?.statut === 0).map(r => `Absence du ${N.dateLongue(r.date)} : en attente de réponse`),
     ...(d.correction?.statut === 0 ? ['Correction de vos coordonnées : en attente'] : [])
   ];
@@ -446,11 +461,12 @@ function accueil(d) {
       reste
         ? h('section.carte.mal', h('p.etiquette-carte', 'Mes cotisations'), h('p.chiffre', argent(reste)),
           h('p', dus.length > 3 ? `En retard de ${dus.length} mois` : `À payer : ${dus.map(moisDe).join(', ')}`),
-          h('button.principal', { type: 'button', onclick: () => changerOnglet('cotisations') }, 'Payer par Orange Money'))
+          h('button.principal', { type: 'button', onclick: () => changerOnglet('cotisations') }, 'Payer ma cotisation'))
         : h('section.carte.bien', h('p.etiquette-carte', 'Mes cotisations'), h('p.chiffre', 'À jour'),
           d.payeJusquA ? h('p', h('strong', `Payé d'avance jusqu'à la réunion du ${N.dateLongue(d.payeJusquA)}`)) : '',
           h('p', `Cotisation mensuelle : ${argent(d.cotisationMensuelle)}`),
           h('button', { type: 'button', onclick: () => changerOnglet('cotisations') }, 'Voir mes cotisations')),
+      carteAmendes(d),
       h('section.carte', h('p.etiquette-carte', 'Prochaine réunion'), h('p.chiffre', joursAvant(d.prochaineReunion)),
         h('p', `${N.dateLongue(d.prochaineReunion)}, de 8 h 30 à 10 h (heure de Guinée)`), N.heureLocale(d.prochaineReunion) && h('p.aide', N.heureLocale(d.prochaineReunion)),
         d.lieu && h('p', `Lieu : ${d.lieu}`),
@@ -485,9 +501,9 @@ function cotisations(d) {
       : h('section.situation', h('strong', 'Vos cotisations sont à jour'),
         d.payeJusquA && h('p', `Payé d'avance jusqu'à la réunion du ${N.dateLongue(d.payeJusquA)}.`),
         h('p', `Cotisation mensuelle : ${argent(d.cotisationMensuelle)}`)),
+    amendesEtPrets(d, moisDe),
     d.cotisationMensuelle > 0 ? payer(d) : '',
     paiementsDeclares(d.paiementsDeclares ?? []),
-    amendesEtPrets(d, moisDe),
     releve('Mois de cotisation', [...d.compte].reverse().map(l => h('li', h('span', moisDe(l), h('small', `${argent(l.paye)} payés sur ${argent(l.du)}${reunionDe(d, l) ? `, réunion du ${N.dateLongue(reunionDe(d, l))}` : ''}`)),
       etat(l.statut, { 'Payée': 'bien', 'Partielle': 'moyen', 'Non payée': 'mal' }[l.statut] ?? 'neutre'))), 'Aucune cotisation due pour le moment.'),
     releve('Mes versements', d.versements.map(v => h('li', h('span', moisDe(v), h('small', `Reçu le ${v.date}, ${v.mode}${v.reference ? ` (${v.reference})` : ''}`)),
@@ -496,14 +512,29 @@ function cotisations(d) {
   ];
 }
 
-/** Déclarer un paiement Orange Money ou Mobile Money : le trésorier n'a plus qu'à le confirmer. */
+/** Déclarer un paiement (Orange Money, Mobile Money ou espèces) : le trésorier n'a plus qu'à le confirmer. */
 function payer(d) {
   const nombre = entree('Nombre de mois', { choix: [...Array.from({ length: 12 }, (_, i) => [String(i + 1), i === 0 ? '1 mois' : `${i + 1} mois`]), ['18', '18 mois'], ['24', '24 mois']], value: String(Math.max(1, Math.min(12, resteDu(d).length || 1))) });
-  const operateur = entree('Service utilisé', { choix: [['Orange Money', 'Orange Money'], ['Mobile Money', 'Mobile Money']], value: 'Orange Money' });
+  const operateur = entree('Comment avez-vous payé ?', { choix: [['Orange Money', 'Orange Money'], ['Mobile Money', 'Mobile Money'], ['Comptant', 'En espèces (comptant)']], value: 'Orange Money' });
   const reference = entree('Référence de la transaction', { autocomplete: 'off', spellcheck: 'false', autocapitalize: 'characters', maxlength: 60, required: true },
     'Elle est dans le SMS de confirmation reçu après le paiement.');
+  const remisA = entree('Remis à (facultatif)', { autocomplete: 'off', maxlength: 60, placeholder: 'Le trésorier, ou un autre membre du bureau' },
+    'La personne du bureau à qui vous avez donné l\'argent.');
   const date = entree('Date du paiement', { type: 'date', value: N.aujourdhui(), max: N.aujourdhui(), required: true });
   const apercu = h('p.apercu-paiement', { 'aria-live': 'polite' });
+  const etapes = h('ol.etapes');
+  const especes = () => operateur.el.value === 'Comptant';
+  const adapter = () => {
+    reference.bloc.hidden = especes(); reference.el.required = !especes();
+    remisA.bloc.hidden = !especes();
+    etapes.replaceChildren(...(especes()
+      ? [h('li', 'Remettez l\'argent au trésorier (ou à un membre du bureau), à la réunion ou en main propre.'),
+        h('li', 'Déclarez-le ici : le trésorier le confirme quand il l\'a bien reçu.'),
+        h('li', 'Votre reçu apparaît ensuite dans « Mes versements ».')]
+      : [h('li', d.numeroPaiement ? ['Envoyez le montant au ', h('strong.numero', { translate: 'no' }, d.numeroPaiement), '.'] : 'Envoyez le montant au trésorier (demandez-lui son numéro).'),
+        h('li', 'Écrivez ici la référence reçue par SMS.'),
+        h('li', 'Le trésorier vérifie le paiement ; votre reçu apparaît ensuite dans « Mes versements ».')]));
+  };
   const calculer = async () => {
     try {
       const r = await (await poster('api/espace-membre/paiement/calcul', { nombreMois: Number(nombre.el.value) })).json();
@@ -513,22 +544,24 @@ function payer(d) {
     } catch (e) { apercu.textContent = e.message; }
   };
   nombre.el.addEventListener('change', calculer);
+  operateur.el.addEventListener('change', adapter);
+  adapter();
   calculer();
-  return h('section.payer', h('h2', 'Payer par Orange Money ou Mobile Money'),
-    h('ol.etapes',
-      h('li', d.numeroPaiement ? ['Envoyez le montant au ', h('strong.numero', { translate: 'no' }, d.numeroPaiement), '.'] : 'Envoyez le montant au trésorier (demandez-lui son numéro).'),
-      h('li', 'Écrivez ici la référence reçue par SMS.'),
-      h('li', 'Le trésorier vérifie le paiement ; votre reçu apparaît ensuite dans « Mes versements ».')),
-    formulaireMembre([nombre.bloc, apercu, operateur.bloc, reference.bloc, date.bloc], 'Déclarer mon paiement', async () => {
-      const r = await (await poster('api/espace-membre/paiement', { nombreMois: Number(nombre.el.value), operateur: operateur.el.value, reference: reference.el.value, date: date.el.value })).json();
+  return h('section.payer', h('h2', 'Payer ma cotisation'), h('p.aide', 'Par Orange Money, Mobile Money ou en espèces.'), etapes,
+    formulaireMembre([nombre.bloc, apercu, operateur.bloc, reference.bloc, remisA.bloc, date.bloc], 'Déclarer mon paiement', async () => {
+      const r = await (await poster('api/espace-membre/paiement', { nombreMois: Number(nombre.el.value), operateur: operateur.el.value,
+        reference: especes() ? remisA.el.value : reference.el.value, date: date.el.value })).json();
       return r.message;
     }));
 }
 
+/** « Orange Money PP12.34 », ou « En espèces, remis à … ». */
+const moyen = x => x.operateur === 'Comptant' ? (x.reference ? `En espèces, remis à ${x.reference}` : 'En espèces') : `${x.operateur} ${x.reference}`;
+
 function paiementsDeclares(liste) {
   if (!liste.length) return '';
   return h('section', h('h2', 'Mes paiements déclarés'), h('ul.releve', liste.map(x => h('li',
-    h('span', `${argent(x.montant)} pour ${periode(x.premierMois, x.dernierMois)}`, h('small', `${x.operateur} ${x.reference}, le ${N.dateLongue(x.date)}`), x.statut === 2 && x.motif && h('small.mal', x.motif)),
+    h('span', `${argent(x.montant)} pour ${periode(x.premierMois, x.dernierMois)}`, h('small', `${moyen(x)}, le ${N.dateLongue(x.date)}`), x.statut === 2 && x.motif && h('small.mal', x.motif)),
     h('span.droite', statutDemande(x.statut), x.statut === 0 && action('Retirer', async () => { await poster('api/espace-membre/paiement/annuler', { id: x.id }); return 'Votre déclaration est retirée.'; }, 'lien'))))));
 }
 

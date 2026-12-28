@@ -7,7 +7,7 @@
     <ApplicationIcon>icone.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>6.5.0</Version>
+    <Version>6.5.1</Version>
   </PropertyGroup>
 
   <ItemGroup>
