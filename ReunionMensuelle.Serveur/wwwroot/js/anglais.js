@@ -645,7 +645,10 @@ const MOTS_V62 = {
 MOTIFS.push(
   [/^(.+) encaissés pour (.+?)(?:, jusqu'à la réunion du (.+))?\.$/, (_, m, n, d) => `${m} recorded for ${n}${d ? `, up to the meeting of ${d}` : ''}.`],
   [/^Le paiement de (.+) est annulé\.$/, 'The payment of $1 is cancelled.'], [/^(\d+) sur (\d+)$/, '$1 of $2'],
-  [/^Encaisser : (.+)$/, 'Record payment: $1'], [/^Relancer les (\d+) retards, l'un après l'autre$/, 'Remind the $1 members behind, one after the other'],
+  [/^Encaisser : (.+)$/, 'Record payment: $1'], [/^Envoyer les liens d'activation \((\d+)\)$/, 'Send activation links ($1)'],
+  [/^Créer (\d+) liens?$/, 'Create $1 link(s)'], [/^(\d+) liens? envoyés?\.$/, '$1 link(s) sent.'],
+  [/^(\d+) membres? sans mot de passe \(compte pas activé\)$/, '$1 member(s) without a password (account not activated)'],
+  [/^membres? sans mot de passe \(compte pas activé\)$/, 'member(s) without a password (account not activated)'], [/^Relancer les (\d+) retards, l'un après l'autre$/, 'Remind the $1 members behind, one after the other'],
   [/^(\d+) mois de retard, (.+)$/, '$1 months behind, $2'], [/^Les (\d+) mois en retard \((.+)\)$/, 'The $1 overdue months ($2)'], [/^Le mois en retard \((.+)\)$/, 'The overdue month ($1)'],
   [/^(\d+) présents · (\d+) en retard · (.+) à recevoir des présents$/, '$1 present · $2 behind · $3 due from those present'],
   [/^(\d+) (rappels préparés|rappel préparé)\.$/, (_, n) => `${n} reminder${n === '1' ? '' : 's'} prepared.`],
@@ -748,6 +751,10 @@ const MOTS_V64 = {
   'Passer la visite': 'Skip the tour', 'Terminer': 'Finish', 'Reçu': 'Receipt',
   'Le PDF est téléchargé : joignez-le au message WhatsApp qui vient de s\'ouvrir.': 'The PDF is downloaded: attach it to the WhatsApp message that just opened.',
   'Seuls le trésorier et le président encaissent les cotisations.': 'Only the treasurer and the president record dues.',
+  'Envoyer les liens d\'activation': 'Send activation links', 'Envoyer les liens': 'Send links', 'Tous les membres ont déjà activé leur compte.': 'All members have already activated their account.',
+  'Copier le message': 'Copy message', 'Pas de numéro': 'No number',
+  'Les liens sont créés. Pour chaque membre, touchez « Ouvrir WhatsApp », envoyez le message, puis revenez ici : le membre suivant s\'affiche. Chaque lien est personnel : ne l\'envoyez qu\'à son membre.': 'The links are created. For each member, tap “Open WhatsApp”, send the message, then come back here: the next member appears. Each link is personal: send it only to its member.',
+  '« Envoyer les liens d\'activation » crée d\'un coup le lien de tous les membres sans mot de passe (par exemple après un import Excel) et prépare les messages l\'un après l\'autre.': '“Send activation links” creates the links of all members without a password at once (for example after an Excel import) and prepares the messages one after the other.',
   'L\'opération est introuvable : annulez-la dans la liste.': 'The transaction cannot be found: cancel it in the list.', 'L\'opération est annulée.': 'The transaction is cancelled.', 'Le don est annulé.': 'The donation is cancelled.'
 };
 

@@ -22,6 +22,7 @@ const AIDES = {
     'La somme totale de la réunion est en haut de l\'accueil.'],
   membres: ['La liste est dans l\'ordre d\'inscription : les premiers inscrits en haut. Touchez un titre de colonne pour trier autrement.',
     '« Inscrire un membre » ouvre le formulaire ; « Inscrire depuis Excel » inscrit plusieurs membres d\'un coup ; « Inviter à s\'inscrire » envoie un lien par WhatsApp ou SMS.',
+    '« Envoyer les liens d\'activation » crée d\'un coup le lien de tous les membres sans mot de passe (par exemple après un import Excel) et prépare les messages l\'un après l\'autre.',
     '« Imprimer la liste » donne le PDF ou le fichier Excel avec les présences et l\'assiduité de chacun.'],
   demandes: ['Ce que les membres demandent depuis leur espace : paiements Orange Money à confirmer, absences annoncées, corrections de coordonnées. Confirmez ou refusez ; le membre voit la réponse.'],
   bureau: ['Les annonces apparaissent en haut de l\'espace des membres. Le bureau garde les mandats actuels et passés, et prépare une élection.'],

@@ -1,5 +1,9 @@
 # Historique des versions
 
+## 6.4.1 — décembre 2026
+
+- **Envoyer les liens d'activation à tous les membres** : un clic crée le lien personnel de chaque membre qui n'a pas encore de mot de passe (par exemple après une inscription depuis Excel), puis les messages WhatsApp ou SMS sont prêts l'un après l'autre, dans la langue de chacun. Le bouton est dans Membres, proposé juste après un import Excel, et rappelé dans « À faire » pour le secrétaire.
+
 ## 6.4.0 — décembre 2026
 
 Plus fluide et plus simple à prendre en main :

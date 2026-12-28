@@ -1,6 +1,6 @@
 // Membres : liste, inscription, fiche et dossier complet.
 import * as N from './noyau.js';
-import { annoncerPaiement } from './seance.js';
+import { annoncerPaiement, envoyerLiensActivation } from './seance.js';
 import { message } from './messages.js';
 const { h, api, bouton, champ, tableau, etat, argent, annoncer, confirmer, session, aRole, Role } = N;
 
@@ -40,10 +40,12 @@ export async function membres(page) {
     }));
   }
   filtrer();
+  const sansCompte = tous.filter(m => !m.aCompte && !m.dateDepart);
 
   page.append(
     h('header.titre', h('h1', 'Membres'), h('div.boutons.gauche', bouton('Imprimer la liste', imprimerListe),
       peutInscrire && [bouton('Inscrire depuis Excel', importer), bouton('Inviter à s\'inscrire', inviter),
+        sansCompte.length > 0 && bouton(`Envoyer les liens d'activation (${sansCompte.length})`, () => envoyerLiensActivation(sansCompte)),
         h('a.bouton.principal', { href: '#/inscription' }, 'Inscrire un membre')])),
     attente.length > 0 ? inscriptionsEnAttente(attente, liste) : '',
     h('div.outils', recherche, h('label.case', h('input', {
@@ -438,8 +440,8 @@ async function importer() {
       : 'Toutes les lignes sont correctes. Chaque membre recevra son identifiant.'),
     h('div.apercu-import', apercu)], `Inscrire ${bonnes.length} ${bonnes.length > 1 ? 'membres' : 'membre'}`)) return;
   const nombre = await api.Membre.Importer(octets);
-  annoncer(`${nombre} ${nombre > 1 ? 'membres inscrits' : 'membre inscrit'}.`);
   N.rafraichir();
+  annoncer(`${nombre} ${nombre > 1 ? 'membres inscrits' : 'membre inscrit'}.`, ['Envoyer les liens d\'activation', () => envoyerLiensActivation()]);
 }
 
 async function inviter() {

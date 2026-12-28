@@ -116,6 +116,49 @@ export async function relancerRetards() {
   if (envoyes.size) annoncer(`${envoyes.size} ${envoyes.size > 1 ? 'rappels préparés' : 'rappel préparé'}.`);
 }
 
+/** Liens d'activation à tous les membres qui n'ont pas encore de mot de passe : un clic crée tous les liens, puis chaque message est prêt. */
+export async function envoyerLiensActivation(liste = null) {
+  liste ??= (await api.Membre.Lister(false)).filter(m => !m.aCompte && !m.dateDepart);
+  if (!liste.length) { annoncer('Tous les membres ont déjà activé leur compte.'); return; }
+  if (!await confirmer('Envoyer les liens d\'activation ?',
+    `${liste.length} ${liste.length > 1 ? 'membres n\'ont' : 'membre n\'a'} pas encore de mot de passe. Le logiciel crée un lien personnel pour chacun, puis prépare les messages WhatsApp ou SMS l'un après l'autre, dans la langue de chacun.\n\nUn lien envoyé plus tôt et pas encore ouvert sera remplacé par le nouveau.`,
+    `Créer ${liste.length} ${liste.length > 1 ? 'liens' : 'lien'}`)) return;
+  const adresse = new URL('membre.html', document.baseURI).href;
+  const liens = new Map();
+  for (const m of liste) liens.set(m.id, `${adresse}#${await api.Membre.CreerLien(m.id)}`);
+  const texte = m => message('lien', m.langue ?? 'fr', { nom: m.nomComplet, groupe: session.parametres.nomGroupe, lien: liens.get(m.id), code: m.code });
+  let i = 0;
+  const envoyes = new Set();
+  const zone = h('div.relance', { 'aria-live': 'polite' });
+  const afficher = () => {
+    const m = liste[i], parSms = !!m.sansWhatsapp;
+    const envoyer = bouton(parSms ? 'Envoyer par SMS' : 'Ouvrir WhatsApp', async () => {
+      if (parSms) await N.sms([m], texte(m)); else N.whatsapp(m.telephone, m.pays, texte(m));
+      envoyes.add(m.id);
+      if (i < liste.length - 1) i++;
+      afficher();
+    }, { genre: 'principal' });
+    zone.replaceChildren(
+      h('p.progression', `${i + 1} sur ${liste.length}`, envoyes.size ? ` · ${envoyes.size} ${envoyes.size > 1 ? 'envoyés' : 'envoyé'}` : ''),
+      h('h3', m.nomComplet, ' ', h('span.code', m.code)),
+      h('p', m.telephone || 'Pas de numéro', envoyes.has(m.id) ? h('strong.bien', ' · message ouvert') : ''),
+      h('pre.message-pret', texte(m)),
+      h('div.boutons.gauche',
+        i > 0 && bouton('Précédent', () => { i--; afficher(); }),
+        envoyer,
+        bouton('Copier le message', async () => {
+          try { await navigator.clipboard.writeText(texte(m)); } catch { throw new N.Erreur('Le navigateur a refusé la copie. Sélectionnez le texte et copiez-le.'); }
+          annoncer('C\'est copié.');
+        }),
+        i < liste.length - 1 ? bouton('Suivant', () => { i++; afficher(); }) : h('span.aide', 'C\'était le dernier.')));
+  };
+  afficher();
+  await N.fenetre('Envoyer les liens d\'activation', [h('p.aide', 'Les liens sont créés. Pour chaque membre, touchez « Ouvrir WhatsApp », envoyez le message, puis revenez ici : le membre suivant s\'affiche. Chaque lien est personnel : ne l\'envoyez qu\'à son membre.'), zone],
+    fermer => [h('button', { type: 'button', onclick: () => fermer(true) }, 'Fermer')], true);
+  if (envoyes.size) annoncer(`${envoyes.size} ${envoyes.size > 1 ? 'liens envoyés' : 'lien envoyé'}.`);
+  N.rafraichir();
+}
+
 /** Après « Terminer la réunion » : le rapport complet, prêt à partager au groupe WhatsApp. */
 export async function apresReunion(r) {
   const presences = await api.Reunion.ListerPresences(r.id);
@@ -231,8 +274,9 @@ function cloture(r, presences, points, retards, secretaire) {
 /** Ce qui attend chaque administrateur, selon son rôle. Chaque ligne mène au bon écran. */
 export async function listeAFaire() {
   const jour = N.aujourdhui(), secretaire = aRole(Role.Secretaire), tresorier = aRole(Role.Tresorier);
-  const [demandes, inscriptions, decisions, retards, prochaine] = await Promise.all([
-    compterDemandes(), secretaire ? api.Membre.ListerInscriptions() : [], api.Reunion.ChercherPoints('', true), api.Cotisation.ListerRetards(), api.Reunion.LireProchaine()]);
+  const [demandes, inscriptions, decisions, retards, prochaine, membres] = await Promise.all([
+    compterDemandes(), secretaire ? api.Membre.ListerInscriptions() : [], api.Reunion.ChercherPoints('', true), api.Cotisation.ListerRetards(), api.Reunion.LireProchaine(),
+    secretaire ? api.Membre.Lister(false) : []]);
   const items = [];
   const ajouter = (n, un, plusieurs, lien, action) => { if (n) items.push({ n, texte: n > 1 ? plusieurs : un, lien, action }); };
   if (prochaine.date === jour && aRole(Role.Secretaire)) items.push({ n: 0, texte: 'Réunion aujourd\'hui : ouvrir la réunion en cours', lien: '#/seance', urgent: true });
@@ -241,6 +285,8 @@ export async function listeAFaire() {
     ajouter(inscriptions.length, 'inscription à valider', 'inscriptions à valider', '#/membres');
     ajouter(demandes.absences, 'absence annoncée à excuser', 'absences annoncées à excuser', '#/demandes');
     ajouter(demandes.corrections, 'correction de coordonnées à valider', 'corrections de coordonnées à valider', '#/demandes');
+    const sansCompte = membres.filter(m => !m.aCompte && !m.dateDepart);
+    ajouter(sansCompte.length, 'membre sans mot de passe (compte pas activé)', 'membres sans mot de passe (compte pas activé)', null, ['Envoyer les liens', () => envoyerLiensActivation(sansCompte)]);
   }
   ajouter(decisions.filter(d => d.point.echeance && d.point.echeance < jour).length, 'décision en retard', 'décisions en retard', '#/points');
   if (tresorier) ajouter(retards.length, 'membre en retard de cotisation', 'membres en retard de cotisation', null, ['Relancer', relancerRetards]);
