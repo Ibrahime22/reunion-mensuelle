@@ -31,6 +31,10 @@ const MODELES = {
     fr: v => `Bonjour${v.nom ? ' ' + v.nom : ''},\n\nVous êtes invité(e) à vous inscrire à ${v.groupe}. Remplissez votre fiche (avec le nom de votre père et, si vous voulez, votre photo) et choisissez votre mot de passe :\n${v.lien}\n\nVotre identifiant vous sera donné tout de suite. Le lien sert une seule fois, pendant 30 jours.`,
     en: v => `Hello${v.nom ? ' ' + v.nom : ''},\n\nYou are invited to join ${v.groupe}. Fill in your details (including your father's name and, if you wish, your photo) and choose your password:\n${v.lien}\n\nYou will get your member ID straight away. The link works once, for 30 days.`
   },
+  recu: {
+    fr: v => `Bonjour ${v.nom},\n\nNous avons bien reçu votre paiement de ${v.montant} (${v.mois} mois${v.jusqua ? `, jusqu'à la réunion du ${v.jusqua}` : ''}). Merci !\n\nVotre reçu est dans votre espace :\n${v.lien}\n\n${v.groupe}`,
+    en: v => `Hello ${v.nom},\n\nWe have received your payment of ${v.montant} (${v.mois} month${v.mois > 1 ? 's' : ''}). Thank you!\n\nYour receipt is in your space:\n${v.lien}\n\n${v.groupe}`
+  },
   motDePasse: {
     fr: v => `Bonjour ${v.nom},\n\nVoici votre nouveau mot de passe provisoire pour votre espace ${v.groupe} :\n\nIdentifiant : ${v.code}\nMot de passe : ${v.motDePasse}\n\nConnectez-vous ici, puis choisissez votre propre mot de passe :\n${v.lien}`,
     en: v => `Hello ${v.nom},\n\nHere is your new temporary password for your ${v.groupe} space:\n\nID: ${v.code}\nPassword: ${v.motDePasse}\n\nSign in here, then choose your own password:\n${v.lien}`

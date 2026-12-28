@@ -17,6 +17,8 @@ internal sealed partial class AdminService(Contexte c) : IAdminService
 
     public Parametres LireParametres() => ParametresEnBase.Lire(c.Bd);
 
+    public void RecommencerEssai() => Essai.Recommencer(c.Bd, c.Maintenant);
+
     public void ChangerMonMotDePasse(string actuel, string nouveau)
     {
         if (Comptes.Authentifier(c.Bd, c.Moi.Identifiant, actuel) is null) throw new ErreurMetier("Le mot de passe actuel est incorrect.");

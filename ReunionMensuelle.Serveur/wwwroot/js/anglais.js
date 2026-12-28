@@ -150,8 +150,8 @@ const MOTS = {
   'Les notifications sont activées sur cet appareil.': 'Notifications are on for this device.', 'Les notifications sont désactivées sur cet appareil.': 'Notifications are off for this device.',
   'Les notifications sont refusées. Autorisez-les pour ce site dans les réglages du navigateur, puis réessayez.': 'Notifications are blocked. Allow them for this site in the browser settings, then try again.',
   'Copie hors du serveur': 'Off-server backup', 'Pas encore réglée': 'Not set up yet', 'Dernière copie : ': 'Last backup: ', 'Réussie': 'Succeeded', 'Échec': 'Failed',
-  'La personne qui gère le serveur doit indiquer une phrase secrète et un lieu de stockage (voir le fichier README, « Copie hors du serveur »).':
-    'The person who runs the server must set a secret passphrase and a storage location (see the README file, “Off-server backup”).',
+  ' La personne qui gère le serveur doit indiquer une phrase secrète et un lieu de stockage : sur le serveur, la commande ./regler-copie.sh le fait en quelques questions.':
+    'The person who manages the server must set a passphrase and a storage place: on the server, the ./regler-copie.sh command does it with a few questions.',
   'Faire une copie maintenant': 'Back up now', 'La copie est envoyée hors du serveur.': 'The backup was sent off the server.',
   'Mon mot de passe': 'My password', 'Mot de passe actuel': 'Current password', 'Nouveau mot de passe (10 caractères au minimum)': 'New password (at least 10 characters)',
   'Confirmer le nouveau mot de passe': 'Confirm the new password', 'Changer mon mot de passe': 'Change my password', 'Votre mot de passe est changé.': 'Your password is changed.',
@@ -645,7 +645,12 @@ const MOTS_V62 = {
 MOTIFS.push(
   [/^(.+) encaissés pour (.+?)(?:, jusqu'à la réunion du (.+))?\.$/, (_, m, n, d) => `${m} recorded for ${n}${d ? `, up to the meeting of ${d}` : ''}.`],
   [/^Le paiement de (.+) est annulé\.$/, 'The payment of $1 is cancelled.'], [/^(\d+) sur (\d+)$/, '$1 of $2'],
-  [/^Encaisser : (.+)$/, 'Record payment: $1'], [/^Envoyer les liens d'activation \((\d+)\)$/, 'Send activation links ($1)'],
+  [/^Encaisser : (.+)$/, 'Record payment: $1'], [/^Cotisations (\d{4})$/, '$1 dues'], [/^sur les (\d+) dernières réunions$/, 'over the last $1 meetings'],
+  [/^(.+) sur (.+) attendus$/, '$1 of $2 expected'], [/^dont (\d+) inscrits? en (\d{4})$/, 'including $1 joined in $2'], [/^aucune nouvelle inscription en (\d{4})$/, 'no new member in $1'],
+  [/^(\d+) mois de retard$/, '$1 months late'], [/^Comme fin (\d{4})$/, 'Same as end of $1'], [/^([+−]) (.+) depuis fin (\d{4})$/, '$1 $2 since end of $3'],
+  [/^pour (\d+) mois$/, 'for $1 months'],
+  [/^La santé du groupe en un coup d'œil, mise à jour à chaque ouverture\. Seuil d'absences : (\d+) réunions de suite\.$/, 'The health of the group at a glance, updated each time you open it. Absence threshold: $1 meetings in a row.'],
+  [/^Absences de suite \(au-delà de (\d+)\), moins d'une présence sur deux, ou 3 mois de cotisation en retard et plus\. Un mot gentil suffit souvent\.$/, 'Absences in a row (beyond $1), attending less than half the time, or 3 months of dues or more behind. A kind word is often enough.'], [/^Envoyer les liens d'activation \((\d+)\)$/, 'Send activation links ($1)'],
   [/^Créer (\d+) liens?$/, 'Create $1 link(s)'], [/^(\d+) liens? envoyés?\.$/, '$1 link(s) sent.'],
   [/^(\d+) membres? sans mot de passe \(compte pas activé\)$/, '$1 member(s) without a password (account not activated)'],
   [/^membres? sans mot de passe \(compte pas activé\)$/, 'member(s) without a password (account not activated)'], [/^Relancer les (\d+) retards, l'un après l'autre$/, 'Remind the $1 members behind, one after the other'],
@@ -758,7 +763,29 @@ const MOTS_V64 = {
   'L\'opération est introuvable : annulez-la dans la liste.': 'The transaction cannot be found: cancel it in the list.', 'L\'opération est annulée.': 'The transaction is cancelled.', 'Le don est annulé.': 'The donation is cancelled.'
 };
 
-const DICTIONNAIRE = new Map(Object.entries({ ...MOTS, ...MOTS_V6, ...MOTS_V61, ...MOTS_V62, ...MOTS_V63, ...MOTS_V64 }).map(([fr, en]) => [fr.trim(), en]));
+// ---------- Version 6.5 : site d'essai, paiement reçu, tableau de bord ----------
+const MOTS_V65 = {
+  'Réunion d\'essai en cours': 'Test meeting in progress',
+  'La santé du groupe sur une page : somme en caisse, part des cotisations reçues cette année, présence moyenne, membres actifs.': 'The health of the group on one page: cash, share of this year\'s dues received, average attendance, active members.',
+  'Les graphiques montrent la caisse année par année, la présence aux 12 dernières réunions et les cotisations par année. « Membres à surveiller » liste ceux qui ne viennent plus ou ont 3 mois de retard et plus, avec un bouton pour leur écrire.': 'The charts show cash year by year, attendance at the last 12 meetings and dues by year. “Members to watch” lists those who no longer come or are 3 months or more behind, with a button to write to them.',
+  'Tableau de bord': 'Dashboard', 'Imprimer': 'Print', 'Somme totale de la réunion': 'Group total', 'Présence moyenne': 'Average attendance',
+  'Membres actifs': 'Active members', 'À surveiller': 'To watch', 'Tout le monde suit': 'Everyone is keeping up', 'membres : absences ou retards': 'members: absences or late dues',
+  'Aucune réunion terminée': 'No meeting finished', 'Somme en caisse à la fin de chaque année': 'Cash at the end of each year',
+  'Présence aux 12 dernières réunions': 'Attendance at the last 12 meetings', 'Cotisations collectées et attendues, par année': 'Dues collected and expected, by year',
+  'Membres à surveiller': 'Members to watch', 'Pourquoi': 'Why', 'Absences de suite': 'Absences in a row', 'Présence': 'Attendance', 'Retard': 'Late',
+  'Ne vient plus': 'No longer comes', 'Vient peu': 'Rarely comes', 'Écrire par': 'Write by',
+  'Aucun membre à surveiller : tout le monde vient et paie.': 'No member to watch: everyone comes and pays.',
+  'Site d\'essai': 'Test site', 'Site d\'essai.': 'Test site.', 'Recommencer l\'essai': 'Start the test again', 'Recommencer l\'essai ?': 'Start the test again?', 'Recommencer': 'Start again',
+  ' — membres et montants fictifs. La réunion a lieu aujourd\'hui : entraînez-vous librement, rien n\'arrive sur le vrai site.': '— fictional members and amounts. The meeting is today: practise freely, nothing reaches the real site.',
+  ' Les membres et les montants sont fictifs : entraînez-vous librement, rien n\'arrive sur le vrai site.': 'Members and amounts are fictional: practise freely, nothing reaches the real site.',
+  'Créez votre compte avec le code d\'installation du serveur (le même que pour le vrai site).': 'Create your account with the server installation code (the same as for the real site).',
+  'Tout ce qui a été fait sur le site d\'essai est effacé, et les membres d\'exemple reviennent. Les comptes du bureau sont gardés. Le vrai site n\'est pas touché.': 'Everything done on the test site is erased and the sample members come back. Committee accounts are kept. The real site is not touched.',
+  'Le site d\'essai est comme au premier jour.': 'The test site is back to day one.',
+  ' — données fictives, rien n\'arrive sur le vrai site.': '— fictional data, nothing reaches the real site.',
+  'Paiement reçu': 'Payment received', 'Télécharger le reçu': 'Download the receipt', '. Merci !': '. Thank you!', 'SMS': 'SMS'
+};
+
+const DICTIONNAIRE = new Map(Object.entries({ ...MOTS, ...MOTS_V6, ...MOTS_V61, ...MOTS_V62, ...MOTS_V63, ...MOTS_V64, ...MOTS_V65 }).map(([fr, en]) => [fr.trim(), en]));
 
 /** Traduit un texte affiché ; un texte inconnu (donnée, nom) reste tel quel. */
 export function traduire(texte) {

@@ -127,6 +127,17 @@ internal sealed partial class CotisationService(Contexte c) : ICotisationService
     {
         var premier = c.Bd.Nombre("SELECT COALESCE(MAX(id), 0) + 1 FROM versement");
         var mois = montants.Select(m => Calendrier.DepuisPeriode(m.Periode)).Select(m => Calendrier.MoisAnneeMinuscule(m.Annee, m.Mois)).ToList();
+        // Encaissé par le bureau : le membre est prévenu sur son téléphone. L'envoi attend 2 minutes, le temps d'un « Annuler ».
+        // (Un paiement déclaré par le membre a déjà son propre message « Paiement confirmé ».)
+        if (autres is null)
+        {
+            var (total, devise) = (montants.Sum(m => m.Montant), ParametresEnBase.Lire(c.Bd).Devise);
+            var periodes = montants.Select(m => Calendrier.DepuisPeriode(m.Periode)).ToList();
+            var en = periodes.Select(p => new DateOnly(p.Annee, p.Mois, 1).ToString("MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("en"))).ToList();
+            var fr = $"{Avis.PaiementRecu} {Montant.Afficher(total, devise)} pour {(mois.Count == 1 ? mois[0] : $"{mois.Count} mois, de {mois[0]} à {mois[^1]}")}. Merci ! Votre reçu est dans votre espace.";
+            var anglais = $"Payment received: {Montant.Afficher(total, devise)} for {(en.Count == 1 ? en[0] : $"{en.Count} months, {en[0]} to {en[^1]}")}. Thank you! Your receipt is in your space.";
+            autres = [Avis.Pour(membre.MembreId, fr, anglais, c.Maintenant().AddMinutes(2))];
+        }
         c.Executer("Versement",
             $"{membre.Code} {membre.NomComplet} : {Montant.Nombre(montants.Sum(m => m.Montant))} pour {(mois.Count == 1 ? mois[0] : $"{mois.Count} mois, de {mois[0]} à {mois[^1]}")}",
             montants.Select((m, i) => new Requete(
@@ -145,7 +156,9 @@ internal sealed partial class CotisationService(Contexte c) : ICotisationService
         if (v.Annule) return;
         var m = new MembreService(c).Trouver(v.MembreId);
         c.Executer("Versement annulé", $"{m.Code} {m.NomComplet} : {Montant.Nombre(v.Montant)} pour {Calendrier.MoisAnneeMinuscule(v.Annee, v.Mois)}",
-            new Requete("UPDATE versement SET annule = 1 WHERE id = $id", ("$id", id)));
+            new Requete("UPDATE versement SET annule = 1 WHERE id = $id", ("$id", id)),
+            // Annulé tout de suite (« Annuler ») : le message « Paiement reçu » pas encore parti ne part plus.
+            new Requete("DELETE FROM avis_membre WHERE membre_id = $m AND envoye = 0 AND texte_fr LIKE $t", ("$m", v.MembreId), ("$t", Avis.PaiementRecu + "%")));
     }
 
     /// <summary>Une référence de transaction ne sert qu'une fois : évite d'enregistrer deux fois le même paiement.</summary>

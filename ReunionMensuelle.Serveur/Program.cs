@@ -47,6 +47,24 @@ if (args is ["dechiffrer", var source, var cible])
     return;
 }
 
+if (args is ["copie-externe"])
+{
+    // Utilisé par regler-copie.sh : envoie une copie chiffrée tout de suite et dit si elle est arrivée.
+    using var fabrique = LoggerFactory.Create(_ => { });
+    try
+    {
+        var etat = await new SauvegardeExterne(bd, constructeur.Configuration, fabrique.CreateLogger("copie")).Envoyer(DateTime.UtcNow);
+        Console.WriteLine(etat.Message);
+        Environment.ExitCode = etat.Reussie ? 0 : 1;
+    }
+    catch (ErreurMetier e)
+    {
+        Console.WriteLine(e.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
 if (args is ["sauvegarder", var fichier])
 {
     // Utilisé par mettre-a-jour.sh avant chaque mise à jour.
@@ -63,6 +81,9 @@ if (args is ["depanner", var identifiant])
 }
 
 Func<DateTime> maintenant = () => DateTime.UtcNow; // heure de Guinée
+// Site d'essai : copie séparée avec des membres fictifs, où la réunion a lieu aujourd'hui (variable ESSAI=1).
+Essai.Actif = constructeur.Configuration["ESSAI"] is "1" or "true" or "oui";
+Essai.Preparer(bd, maintenant);
 var code = constructeur.Configuration["CodeInstallation"];
 var codeGenere = string.IsNullOrWhiteSpace(code);
 if (codeGenere) code = Convert.ToHexString(RandomNumberGenerator.GetBytes(6));
@@ -97,7 +118,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 // Nom du groupe, affiché sur la page de connexion avant toute session.
-app.MapGet("/api/groupe", () => Results.Json(new { nomGroupe = Services.SurPlace(bd, new Administrateur(0, "", "", Role.Secretaire, true), maintenant).Admins.LireParametres().NomGroupe }, jsonWeb));
+app.MapGet("/api/groupe", () => Results.Json(new { nomGroupe = Services.SurPlace(bd, new Administrateur(0, "", "", Role.Secretaire, true), maintenant).Admins.LireParametres().NomGroupe, essai = Essai.Actif }, jsonWeb));
 
 // Contrôle de santé (mise à jour, surveillance) : répond seulement si la base est lisible.
 app.MapGet("/etat", () =>
@@ -571,7 +592,7 @@ app.MapPost("/api/{contrat}/{methode}", (string contrat, string methode, JsonEle
     }));
 
 // Un redémarrage imprévu (panne, mise à jour du système) mérite d'être signalé, sauf au tout premier lancement.
-if (!connexion.PremierLancement())
+if (!connexion.PremierLancement() && !Essai.Actif)
     alertes.Prevenir("demarrage-" + maintenant().ToString("HHmm", System.Globalization.CultureInfo.InvariantCulture), "Le serveur a redémarré",
         $"Le serveur (version {version}) a redémarré le {maintenant():yyyy-MM-dd} à {maintenant():HH:mm}, heure de Guinée. Si ce n'était pas une mise à jour, vérifiez l'hébergeur.", maintenant());
 
@@ -597,9 +618,17 @@ using var minuterieRappels = new Timer(_ =>
 {
     try
     {
-        notifications.RappelerReunion(maintenant);
-        sauvegardeExterne.ParNuit(maintenant()).GetAwaiter().GetResult();
-        alertes.Verifier(sauvegardeExterne.LireEtat(), maintenant());
+        if (Essai.Actif)
+        {
+            // Pas de rappels ni d'alertes sur le site d'essai ; la réunion suit le jour.
+            Essai.ReunionAujourdhui(bd, maintenant);
+        }
+        else
+        {
+            notifications.RappelerReunion(maintenant);
+            sauvegardeExterne.ParNuit(maintenant()).GetAwaiter().GetResult();
+            alertes.Verifier(sauvegardeExterne.LireEtat(), maintenant());
+        }
         bd.Executer("DELETE FROM action_faite WHERE quand < $q",
             ("$q", maintenant().AddDays(-60).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)));
     }
@@ -608,6 +637,13 @@ using var minuterieRappels = new Timer(_ =>
         app.Logger.LogError(e, "Tâche de fond en échec.");
     }
 }, null, TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(10));
+
+// Messages aux membres qui attendaient leur heure (« Paiement reçu », 2 minutes après l'encaissement).
+using var minuterieAvis = new Timer(_ =>
+{
+    try { notifications.EnvoyerAvisMembres(); }
+    catch (Exception e) { app.Logger.LogError(e, "Envoi des messages aux membres en échec."); }
+}, null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
 
 app.Run();
 

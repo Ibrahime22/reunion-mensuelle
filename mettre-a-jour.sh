@@ -58,7 +58,7 @@ for element in "$SOURCE"/* "$SOURCE"/.dockerignore; do
   rm -rf "./$nom"
   cp -a "$element" "./$nom"
 done
-chmod +x mettre-a-jour.sh
+chmod +x mettre-a-jour.sh regler-copie.sh 2>/dev/null || true
 
 echo "4/5  Reconstruction et redémarrage (quelques minutes)…"
 docker compose up -d --build

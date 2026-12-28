@@ -207,6 +207,8 @@ public interface IAdminService
     [Reserve(Role.Secretaire)] void SupprimerMandat(long id);
     /// <summary>Ajoute à une réunion un point et un vote par candidature (« Élire X comme trésorier ? »).</summary>
     [Reserve(Role.Secretaire)] void PreparerElection(long reunionId, List<Candidature> candidatures);
+    /// <summary>Site d'essai seulement : efface tout sauf les comptes du bureau et remet les membres d'exemple.</summary>
+    [Reserve(Role.Secretaire)] void RecommencerEssai();
 }
 
 public interface IConnexion

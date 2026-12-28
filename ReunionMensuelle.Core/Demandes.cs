@@ -10,6 +10,8 @@ namespace ReunionMensuelle.Core;
 /// </summary>
 internal static class Avis
 {
+    internal const string PaiementRecu = "Paiement reçu :";
+
     /// <summary>membreId null : pour tous les membres actifs.</summary>
     internal static Requete Pour(long? membreId, string francais, string anglais, DateTime quand) => new(
         "INSERT INTO avis_membre (membre_id, texte_fr, texte_en, quand) VALUES ($m, $f, $e, $q)",
@@ -273,13 +275,15 @@ public static class DemandesMembres
     // ---------- Notifications ----------
 
     /// <summary>Messages pas encore envoyés ; ils sont marqués envoyés tout de suite (un seul envoi, même en cas d'erreur).</summary>
-    public static List<AvisMembre> PrendreAvis(BaseDeDonnees bd)
+    public static List<AvisMembre> PrendreAvis(BaseDeDonnees bd, DateTime? maintenant = null)
     {
-        var avis = bd.Lire("SELECT id, membre_id, texte_fr, texte_en FROM avis_membre WHERE envoye = 0 ORDER BY id LIMIT 200",
-            l => new AvisMembre(l.GetInt64(0), l.IsDBNull(1) ? null : l.GetInt64(1), l.GetString(2), l.GetString(3)));
+        // Un message daté dans le futur attend son heure (paiement reçu : 2 minutes pour pouvoir l'annuler).
+        var avis = bd.Lire("SELECT id, membre_id, texte_fr, texte_en FROM avis_membre WHERE envoye = 0 AND quand <= $q ORDER BY id LIMIT 200",
+            l => new AvisMembre(l.GetInt64(0), l.IsDBNull(1) ? null : l.GetInt64(1), l.GetString(2), l.GetString(3)),
+            ("$q", (maintenant ?? DateTime.UtcNow).ToString(FormatQuand, CultureInfo.InvariantCulture)));
         if (avis.Count > 0)
             bd.ExecuterEnsemble([
-                new Requete("UPDATE avis_membre SET envoye = 1 WHERE id <= $i AND envoye = 0", ("$i", avis[^1].Id)),
+                new Requete($"UPDATE avis_membre SET envoye = 1 WHERE id IN ({string.Join(",", avis.Select(a => a.Id))})"),
                 new Requete("DELETE FROM avis_membre WHERE envoye = 1 AND quand < $q", ("$q", DateTime.UtcNow.AddDays(-90).ToString(FormatQuand, CultureInfo.InvariantCulture)))]);
         return avis;
     }

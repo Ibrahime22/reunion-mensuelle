@@ -193,6 +193,9 @@ svg.ouvrable g { cursor: pointer; } .consigne { font-size: .95rem; margin: .15re
 
 /* Version 4 : sans Internet */
 .hors-ligne { background: var(--moyen-fond); color: var(--encre); border-bottom: 1px solid #E9C46A; padding: .6rem 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.bandeau-essai { background: repeating-linear-gradient(135deg, #FFF4D6 0 14px, #FCEBC0 14px 28px); color: #5A4300; border-bottom: 2px solid #E0A400; padding: .55rem 2rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.bandeau-essai p { margin: 0; flex: 1 1 18rem; } .bandeau-essai button { min-height: 36px; padding: .3rem .8rem; }
+.note-essai { background: #FFF4D6; border: 1px solid #E0A400; color: #5A4300; border-radius: 6px; padding: .6rem .8rem; }
 .hors-ligne p { margin: 0; } .hors-ligne button { min-height: 36px; padding: .3rem .8rem; }
 /* Votes */
 .votes { margin-top: .75rem; border-top: 1px dashed var(--filet); padding-top: .75rem; }
@@ -512,3 +515,13 @@ header.titre .aide-page, .prochaine .aide-page { margin-left: auto; }
 /* L'émargement garde le bouton « Encaisser » sur la même ligne */
 @media (min-width: 701px) { .presences li:has(> button) { grid-template-columns: auto minmax(10rem, 1fr) auto minmax(8rem, 1fr) auto; } }
 .qr-plus-tard { display: inline-flex; flex-direction: column; gap: .15rem; } .qr-plus-tard small { max-width: 22rem; }
+
+/* Version 6.5 : paiement reçu dans l'espace du membre, tableau de bord. */
+.paiement-recu { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; background: var(--bien-fond, #E8F3E4); border-left: 4px solid var(--vert, #49823F); border-radius: 8px; padding: .75rem 1rem; margin: 1rem 0; }
+.paiement-recu p { margin: 0; flex: 1 1 16rem; }
+.tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .75rem; margin: 1rem 0 1.5rem; }
+.tuile { background: var(--surface, #fff); border: 1px solid var(--filet, #D7DCE6); border-top: 4px solid var(--action); border-radius: 8px; padding: .8rem 1rem; }
+.tuile.alerte { border-top-color: var(--moyen); background: var(--moyen-fond); }
+.tuile p { margin: 0; } .etiquette-tuile { font-size: .9rem; color: var(--encre-douce); } .valeur-tuile { font-size: 1.45rem; overflow-wrap: anywhere; font-weight: 700; margin: .2rem 0 !important; } .note-tuile { font-size: .88rem; }
+.raisons { display: inline-flex; flex-wrap: wrap; gap: .3rem; }
+@media print { aside, .entete-site, .barre-bas, .bandeau-essai, .hors-ligne, header.titre .boutons, .pied { display: none !important; } .colonne { margin: 0 !important; } }

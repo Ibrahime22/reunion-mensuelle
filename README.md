@@ -31,6 +31,15 @@ Logiciel complet pour gérer une association qui se réunit chaque mois : membre
 - Absence annoncée à l'avance, correction de coordonnées validée par le secrétaire
 - Relevé annuel PDF, procès-verbaux et décisions, agenda .ics avec rappel la veille
 - Notifications (vote, annonce, rappel, paiement confirmé), appareils connectés et « Se déconnecter partout »
+- **Paiement reçu** : notification au membre dès que le trésorier encaisse (deux minutes plus tard, le temps d'un « Annuler »), reçu sur l'accueil de son espace
+
+**Tableau de bord du président**
+- Somme en caisse et son évolution, part des cotisations reçues, présence moyenne, membres actifs
+- Graphiques : caisse année par année, présence aux 12 dernières réunions, cotisations par année
+- **Membres à surveiller** (absences de suite, présence faible, 3 mois de retard et plus), avec un bouton pour leur écrire
+
+**Site d'essai**
+- Une copie à part (`https://essai.votre-domaine`), avec des membres fictifs et une réunion tous les jours, pour s'entraîner sans toucher aux vraies données ; « Recommencer l'essai » remet tout comme au premier jour
 
 **Réunions**
 - Réunions de l'année créées automatiquement, compte à rebours, heure de Guinée en direct

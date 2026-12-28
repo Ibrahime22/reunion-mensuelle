@@ -28,8 +28,12 @@ export async function annoncerPaiement(m, faits, apres = () => N.rafraichir()) {
   const total = argent(faits.reduce((t, v) => t + v.montant, 0));
   const dernier = faits.map(v => iso(v)).sort().at(-1);
   const jusqua = dernier ? await dateReunion(dernier) : null;
+  // Le membre abonné reçoit aussi une notification « Paiement reçu » deux minutes après (sauf si on annule).
+  const texte = message('recu', m.langue ?? 'fr', { nom: m.nomComplet, montant: somme(faits.reduce((t, v) => t + v.montant, 0), session.parametres.devise),
+    mois: faits.length, jusqua: jusqua && N.dateLongue(jusqua), lien: new URL('membre.html', document.baseURI).href, groupe: session.parametres.nomGroupe });
   annoncer(`${total} encaissés pour ${m.nomComplet}${jusqua ? `, jusqu'à la réunion du ${N.dateLongue(jusqua)}` : ''}.`,
     ['Reçu', () => recu(m, faits)],
+    m.telephone && [m.sansWhatsapp ? 'SMS' : 'WhatsApp', () => m.sansWhatsapp ? N.sms([m], texte) : N.whatsapp(m.telephone, m.pays, texte)],
     ['Annuler', async () => {
       for (const v of faits) await api.Cotisation.AnnulerVersement(v.id);
       annoncer(`Le paiement de ${m.nomComplet} est annulé.`);

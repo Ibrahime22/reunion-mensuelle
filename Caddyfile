@@ -1,0 +1,10 @@
+# Caddy obtient seul un certificat HTTPS pour chaque adresse.
+# DuckDNS envoie aussi essai.<votre-nom>.duckdns.org vers le serveur : rien à régler pour le site d'essai.
+
+{$DOMAINE} {
+	reverse_proxy reunion:8080
+}
+
+essai.{$DOMAINE} {
+	reverse_proxy essai:8080
+}

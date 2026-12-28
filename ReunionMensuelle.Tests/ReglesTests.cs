@@ -1219,4 +1219,52 @@ public sealed class ReglesTests
         _s.Admins.Creer(Comptes.IdentifiantPropose(recent, _s.Admins.Lister().Select(a => a.Identifiant)), recent.NomComplet, Role.Tresorier, "exemple-test-9");
         Assert.Contains(_s.Admins.Lister(), a => a.Identifiant == "boubacar.diallo" && a.Role == Role.Tresorier);
     }
+
+    // ---------- Version 6.5 ----------
+
+    [Fact]
+    public void Le_membre_est_prevenu_du_paiement_recu_sauf_s_il_est_annule()
+    {
+        _maintenant = DateTime.UtcNow;
+        var m = Inscrire("Boubacar", new(2024, 5, 1));
+        var mois = new DateOnly(_maintenant.Year, _maintenant.Month, 1);
+        var faits = _s.Cotisations.EncaisserPeriode(m.Id, mois, mois, DateOnly.FromDateTime(_maintenant), "Espèces", "");
+        Assert.DoesNotContain(DemandesMembres.PrendreAvis(_bd, _maintenant), a => a.MembreId == m.Id); // attend 2 minutes
+        var avis = DemandesMembres.PrendreAvis(_bd, _maintenant.AddMinutes(3)).Single(a => a.MembreId == m.Id);
+        Assert.StartsWith("Paiement reçu : 50", avis.TexteFr);
+        Assert.StartsWith("Payment received", avis.TexteEn);
+        foreach (var v in faits) _s.Cotisations.AnnulerVersement(v.Id);
+        var deux = _s.Cotisations.EncaisserPeriode(m.Id, mois, mois.AddMonths(1), DateOnly.FromDateTime(_maintenant), "Espèces", "");
+        foreach (var v in deux) _s.Cotisations.AnnulerVersement(v.Id); // « Annuler » dans les 10 secondes
+        Assert.DoesNotContain(DemandesMembres.PrendreAvis(_bd, _maintenant.AddMinutes(3)), a => a.MembreId == m.Id);
+    }
+
+    [Fact]
+    public void Le_site_d_essai_a_des_membres_fictifs_et_une_reunion_aujourd_hui()
+    {
+        Refuse(() => _s.Admins.RecommencerEssai()); // pas sur le vrai site
+        Essai.Actif = true;
+        try
+        {
+            _maintenant = new DateTime(2026, 12, 16, 15, 0, 0); // un mercredi après-midi
+            Essai.Preparer(_bd, () => _maintenant);
+            Assert.Equal(8, _s.Membres.Lister(false).Count);
+            Assert.Equal(new DateOnly(2026, 12, 16), _s.Reunions.LireProchaine().Date); // toute la journée
+            Assert.NotEmpty(_s.Cotisations.ListerRetards());
+            Assert.Equal(2, _s.Reunions.ListerPoints(_s.Reunions.LireProchaine().Id).Count);
+            _s.Admins.Creer("tresorier.essai", "Trésorier Essai", Role.Tresorier, "exemple-test-9");
+            Inscrire("Alpha", new(2024, 1, 1), nom: "Condé");
+            _s.Admins.RecommencerEssai();
+            Assert.Equal(8, _s.Membres.Lister(false).Count);
+            Assert.Contains(_s.Admins.Lister(), a => a.Identifiant == "tresorier.essai");
+            Assert.Equal(new DateOnly(2026, 12, 16), _s.Reunions.LireProchaine().Date);
+            _maintenant = new DateTime(2026, 12, 17, 9, 0, 0); // le lendemain
+            Essai.ReunionAujourdhui(_bd, () => _maintenant);
+            Assert.Equal(new DateOnly(2026, 12, 17), _s.Reunions.LireProchaine().Date);
+        }
+        finally
+        {
+            Essai.Actif = false;
+        }
+    }
 }

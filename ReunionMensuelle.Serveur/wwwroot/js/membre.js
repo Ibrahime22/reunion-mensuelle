@@ -11,6 +11,11 @@ const garder = code => { try { localStorage.setItem(CLE, code); } catch { /* nav
 const oublier = () => { try { localStorage.removeItem(CLE); } catch { /* rien */ } };
 let code = '';
 
+// Site d'essai : un rappel en haut de la page, pour ne pas confondre avec le vrai site.
+fetch('api/groupe').then(r => r.json()).then(g => {
+  if (g.essai) document.body.prepend(h('div.bandeau-essai', { role: 'note' }, h('p', h('strong', 'Site d\'essai'), ' — données fictives, rien n\'arrive sur le vrai site.')));
+}).catch(() => {});
+
 const envoyer = (chemin, corps) => fetch(chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
 const horsLigne = reessayer => page.replaceChildren(h('h1', 'Page non chargée'), h('p', 'Vérifiez votre connexion Internet.'), h('button.principal', { type: 'button', onclick: reessayer }, 'Réessayer'));
 
@@ -436,6 +441,7 @@ function accueil(d) {
   return [
     h('h1.titre-onglet', `Bonjour ${d.nomComplet.split(' ')[0]}`),
     !d.aCompte || d.motDePasseProvisoire ? monCompte(d) : '',
+    dernierPaiement(d),
     h('div.cartes-accueil',
       reste
         ? h('section.carte.mal', h('p.etiquette-carte', 'Mes cotisations'), h('p.chiffre', argent(reste)),
@@ -456,6 +462,17 @@ function accueil(d) {
     collectes(d.collectes),
     installer(true)
   ];
+}
+
+/** Le dernier paiement reçu (30 derniers jours), avec son reçu : le membre n'a plus à le demander au trésorier. */
+function dernierPaiement(d) {
+  const tous = d.versements ?? [];
+  const v = [...tous].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)[0];
+  if (!v || (Date.now() - new Date(v.date + 'T12:00:00Z')) / 86400000 > 30) return '';
+  const lot = tous.filter(x => x.date === v.date && x.mode === v.mode && (x.reference ?? '') === (v.reference ?? ''));
+  return h('section.paiement-recu', h('p', h('strong', 'Paiement reçu'), ` le ${N.dateLongue(v.date)} : ${argent(lot.reduce((t, x) => t + x.montant, 0))}`,
+    lot.length > 1 ? ` pour ${lot.length} mois` : ` pour ${moisDe(v).toLowerCase()}`, '. Merci !'),
+    h('button', { type: 'button', onclick: () => telechargerRecu(v) }, 'Télécharger le reçu'));
 }
 
 // ---------- Cotisations ----------

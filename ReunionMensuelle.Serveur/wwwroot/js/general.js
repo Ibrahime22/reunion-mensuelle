@@ -225,7 +225,7 @@ function copieExterne(president) {
   const afficher = e => bloc.replaceChildren(
     e.configuree
       ? h('p', `Chaque nuit, une copie chiffrée des données part vers ${e.destinations}. Même si le serveur tombe en panne, rien n'est perdu.`)
-      : h('p', etat('Pas encore réglée', 'moyen'), ' La personne qui gère le serveur doit indiquer une phrase secrète et un lieu de stockage (voir le fichier README, « Copie hors du serveur »).'),
+      : h('p', etat('Pas encore réglée', 'moyen'), ' La personne qui gère le serveur doit indiquer une phrase secrète et un lieu de stockage : sur le serveur, la commande ./regler-copie.sh le fait en quelques questions.'),
     e.quand && h('p', 'Dernière copie : ', etat(e.reussie ? 'Réussie' : 'Échec', e.reussie ? 'bien' : 'mal'), ` le ${N.heure(e.quand)}. ${e.message}`),
     president && e.configuree && h('div.boutons.gauche', bouton('Faire une copie maintenant', async () => {
       const r = await N.demander('api/sauvegarde-externe', {});

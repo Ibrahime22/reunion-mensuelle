@@ -1,7 +1,8 @@
-# Serveur de la réunion mensuelle + Caddy, qui obtient et renouvelle seul le certificat HTTPS.
+# Serveur de la réunion mensuelle + site d'essai + Caddy, qui obtient et renouvelle seul les certificats HTTPS.
 services:
   reunion:
     build: .
+    image: reunion-mensuelle:local
     restart: unless-stopped
     environment:
       CodeInstallation: ${CODE_INSTALLATION:?Definissez CODE_INSTALLATION dans le fichier .env}
@@ -33,16 +34,33 @@ services:
       - donnees:/donnees
     # Pas de « ports » : le serveur n'est joignable que par Caddy, donc toujours en HTTPS.
 
+  # Site d'essai (https://essai.DOMAINE) : membres fictifs, réunion tous les jours, données à part.
+  # Rien n'est partagé avec le vrai site : ni la base, ni les sauvegardes, ni les envois.
+  essai:
+    build: .
+    image: reunion-mensuelle:local
+    restart: unless-stopped
+    environment:
+      CodeInstallation: ${CODE_INSTALLATION:?Definissez CODE_INSTALLATION dans le fichier .env}
+      DOMAINE: essai.${DOMAINE}
+      ESSAI: "1"
+    volumes:
+      - donnees-essai:/donnees
+
   caddy:
     image: caddy:2
     restart: unless-stopped
-    command: caddy reverse-proxy --from ${DOMAINE:?Definissez DOMAINE dans le fichier .env} --to reunion:8080
+    command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    environment:
+      DOMAINE: ${DOMAINE:?Definissez DOMAINE dans le fichier .env}
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - certificats:/data
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
 
 volumes:
   donnees:
+  donnees-essai:
   certificats:

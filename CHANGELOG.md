@@ -1,5 +1,12 @@
 # Historique des versions
 
+## 6.5.0 — décembre 2026
+
+- **Site d'essai** (`https://essai.votre-domaine`) : membres fictifs, réunion du mois chaque jour et toute la journée, données à part du vrai site ; bandeau « Site d'essai » partout et bouton « Recommencer l'essai » (les comptes du bureau sont gardés)
+- **Paiement reçu** : le membre reçoit une notification dès qu'un paiement est encaissé par le bureau (après 2 minutes, pour qu'« Annuler » l'arrête) ; le dernier paiement et son reçu s'affichent en haut de son espace ; bouton WhatsApp (ou SMS) dans le message de confirmation pour le prévenir aussi
+- **Tableau de bord du président** : caisse et évolution, part des cotisations reçues, présence moyenne, membres actifs, graphiques sur plusieurs années, membres à surveiller avec un bouton pour leur écrire ; imprimable
+- **Copie hors du serveur en quelques questions** : `regler-copie.sh` écrit les réglages (Oracle Object Storage ou autre stockage S3) et envoie une première copie pour vérifier ; commande `copie-externe` du serveur
+
 ## 6.4.1 — décembre 2026
 
 - **Envoyer les liens d'activation à tous les membres** : un clic crée le lien personnel de chaque membre qui n'a pas encore de mot de passe (par exemple après une inscription depuis Excel), puis les messages WhatsApp ou SMS sont prêts l'un après l'autre, dans la langue de chacun. Le bouton est dans Membres, proposé juste après un import Excel, et rappelé dans « À faire » pour le secrétaire.

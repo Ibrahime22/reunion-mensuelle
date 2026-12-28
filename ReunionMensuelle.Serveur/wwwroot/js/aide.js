@@ -4,6 +4,8 @@ const { h, session } = N;
 
 /** Ce qu'on peut faire sur chaque page, en quelques lignes. */
 const AIDES = {
+  tableau: ['La santé du groupe sur une page : somme en caisse, part des cotisations reçues cette année, présence moyenne, membres actifs.',
+    'Les graphiques montrent la caisse année par année, la présence aux 12 dernières réunions et les cotisations par année. « Membres à surveiller » liste ceux qui ne viennent plus ou ont 3 mois de retard et plus, avec un bouton pour leur écrire.'],
   accueil: ['« À faire » montre ce qui vous attend selon votre rôle : paiements à confirmer, inscriptions à valider, décisions en retard, retards à relancer. Chaque ligne mène au bon écran.',
     'Le jour de la réunion, une ligne « Réunion aujourd\'hui » ouvre la réunion en cours.',
     'Le graphique montre les cotisations de l\'année : touchez un mois pour voir qui a payé.'],

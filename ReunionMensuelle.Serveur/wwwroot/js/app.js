@@ -8,10 +8,11 @@ import { bureau } from './bureau.js';
 import { demandes, compterDemandes } from './demandes.js';
 import { seance, encaisserRapide } from './seance.js';
 import { aideDeLaPage, visiteGuidee } from './aide.js';
+import { tableauDeBord } from './tableau.js';
 const { h, api, bouton, champ, session, Role } = N;
 
 const MENU = [
-  ['accueil', 'Accueil', accueil], ['seance', 'Réunion en cours', seance],
+  ['accueil', 'Accueil', accueil], ['tableau', 'Tableau de bord', tableauDeBord], ['seance', 'Réunion en cours', seance],
   ['membres', 'Membres', (p, id) => id ? dossier(p, id) : membres(p)], ['demandes', 'Demandes des membres', demandes], ['reunions', 'Réunions', reunions],
   ['points', 'Points et décisions', points], ['cotisations', 'Cotisations', cotisations], ['caisse', 'Caisse', caisse], ['assiduite', 'Assiduité', assiduite],
   ['bureau', 'Annonces et bureau', bureau],
@@ -36,6 +37,7 @@ async function demarrer() {
   try {
     session.moi = await N.moi();
     await N.relireParametres();
+    session.essai = await fetch('api/groupe').then(r => r.json()).then(g => !!g.essai, () => false);
     charpente();
     await afficher();
     ecouter();
@@ -57,7 +59,8 @@ async function connexion(message) {
   passage++;
   document.querySelectorAll('dialog').forEach(d => d.remove());
   const premier = await api.Connexion.PremierLancement();
-  const groupe = await fetch('api/groupe').then(r => r.json()).then(g => g.nomGroupe, () => 'Réunion mensuelle');
+  const infos = await fetch('api/groupe').then(r => r.json()).catch(() => ({ nomGroupe: 'Réunion mensuelle' }));
+  const groupe = infos.nomGroupe;
   const code = champ('Code d\'installation du serveur', {}, { aide: 'Il a été choisi à l\'installation, ou s\'affiche dans la fenêtre du serveur.' });
   const nom = champ('Nom complet', { autocomplete: 'name' });
   const identifiant = champ('Identifiant', { autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' });
@@ -88,7 +91,8 @@ async function connexion(message) {
     }
   }, premier && [code.el, nom.el], identifiant.el, p1.el, premier && p2.el, codeVerif.el, erreur, envoyer);
   racine.replaceChildren(h('div.entree', h('div.langue-entree', choixLangue()), h('main.porte', h('img.logo', { src: 'img/logo.svg', alt: '' }), h('h1', groupe),
-    h('p', premier ? 'Créez le compte du président pour commencer.' : 'Connectez-vous avec votre compte administrateur.'), formulaire), N.piedDePage(groupe)));
+    infos.essai && h('p.note-essai', h('strong', 'Site d\'essai.'), ' Les membres et les montants sont fictifs : entraînez-vous librement, rien n\'arrive sur le vrai site.'),
+    h('p', premier ? (infos.essai ? 'Créez votre compte avec le code d\'installation du serveur (le même que pour le vrai site).' : 'Créez le compte du président pour commencer.') : 'Connectez-vous avec votre compte administrateur.'), formulaire), N.piedDePage(groupe)));
   (premier ? code : identifiant).champ.focus();
 }
 
@@ -109,14 +113,14 @@ function charpente() {
         recherche(), rebours(), horloge(), reglagesAffichage(), choixLangue(), basculer)),
     h('aside',
       h('nav', { 'aria-label': 'Menu principal', onclick: e => { if (e.target.closest('a')) ouvrir(false); } },
-        h('a', { href: '#/accueil', 'data-cle': 'accueil' }, 'Accueil'), GROUPES.map(groupeDuMenu)),
+        h('a', { href: '#/accueil', 'data-cle': 'accueil' }, 'Accueil'), h('a', { href: '#/tableau', 'data-cle': 'tableau' }, 'Tableau de bord'), GROUPES.map(groupeDuMenu)),
       h('div.compte-menu', h('p', h('strong', session.moi.nomComplet), h('span', N.NOMS_ROLES[session.moi.role])),
         bouton('Se déconnecter', async () => {
           const reste = N.saisiesEnAttente().length;
           if (reste && !await N.confirmer('Des saisies ne sont pas encore envoyées', `${reste} saisie(s) faite(s) sans Internet attendent la connexion. Si vous vous déconnectez maintenant, elles seront perdues.`, 'Se déconnecter quand même', 'danger')) return;
           ouvrir(false); await N.seDeconnecter(); localStorage.removeItem('saisies-hors-ligne'); location.hash = ''; await connexion();
         }))),
-    h('div.colonne', bandeau, h('main', { id: 'page', tabindex: -1 }), N.piedDePage(session.parametres.nomGroupe)),
+    h('div.colonne', session.essai && bandeauEssai(), bandeau, h('main', { id: 'page', tabindex: -1 }), N.piedDePage(session.parametres.nomGroupe)),
     // Sur téléphone : les écrans les plus utilisés en bas, à portée du pouce.
     h('nav.barre-bas', { 'aria-label': 'Raccourcis' },
       [['accueil', 'Accueil', '⌂'], ['seance', 'Réunion', '◎'], ['cotisations', 'Argent', '¤'], ['membres', 'Membres', '☺']].map(([cle, t, icone]) =>
@@ -166,6 +170,18 @@ async function majPastilles() {
 // ---------- Sans Internet ----------
 
 const bandeau = h('div.hors-ligne', { role: 'status', hidden: true });
+
+/** Site d'essai : rappel permanent que les données sont fictives, et retour au premier jour. */
+function bandeauEssai() {
+  return h('div.bandeau-essai', { role: 'note' },
+    h('p', h('strong', 'Site d\'essai'), ' — membres et montants fictifs. La réunion a lieu aujourd\'hui : entraînez-vous librement, rien n\'arrive sur le vrai site.'),
+    N.aRole(Role.Secretaire) && bouton('Recommencer l\'essai', async () => {
+      if (!await N.confirmer('Recommencer l\'essai ?', 'Tout ce qui a été fait sur le site d\'essai est effacé, et les membres d\'exemple reviennent. Les comptes du bureau sont gardés. Le vrai site n\'est pas touché.', 'Recommencer', 'danger')) return;
+      await api.Admin.RecommencerEssai();
+      N.annoncer('Le site d\'essai est comme au premier jour.');
+      N.rafraichir();
+    }));
+}
 
 function majBandeau() {
   const file = N.saisiesEnAttente().length, { horsLigne, donneesDu } = N.reseau;
@@ -281,9 +297,10 @@ function majRebours() {
   const minutes = maintenant.getUTCHours() * 60 + maintenant.getUTCMinutes();
   const dans = N.jours(jour, prochaine.date);
   let texte = dans > 1 ? `Réunion dans ${dans} jours` : dans === 1 ? 'Réunion demain' : 'Réunion aujourd\'hui à 8 h 30';
-  const enCours = dans === 0 && minutes >= 8 * 60 + 30 && minutes < 10 * 60;
-  if (enCours) texte = 'Réunion en cours';
-  if (dans < 0 || (dans === 0 && minutes >= 10 * 60)) { relireProchaine(); return; } // la suivante prend le relais
+  // Site d'essai : la réunion dure toute la journée.
+  const enCours = dans === 0 && (session.essai || (minutes >= 8 * 60 + 30 && minutes < 10 * 60));
+  if (enCours) texte = session.essai ? 'Réunion d\'essai en cours' : 'Réunion en cours';
+  if (dans < 0 || (dans === 0 && minutes >= 10 * 60 && !session.essai)) { relireProchaine(); return; } // la suivante prend le relais
   etiquetteRebours.hidden = false;
   etiquetteRebours.classList.toggle('en-cours', enCours);
   if (etiquetteRebours.dataset.fr !== texte) { etiquetteRebours.dataset.fr = texte; etiquetteRebours.textContent = texte; }

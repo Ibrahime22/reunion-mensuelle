@@ -20,7 +20,7 @@ internal sealed partial class ReunionService(Contexte c) : IReunionService
     {
         var maintenant = c.Maintenant();
         return ListerAnnee(maintenant.Year).Concat(ListerAnnee(maintenant.Year + 1))
-            .First(r => r.Statut == StatutReunion.Planifiee && maintenant < r.Date.ToDateTime(Calendrier.HeureFin));
+            .First(r => r.Statut == StatutReunion.Planifiee && maintenant < r.Date.ToDateTime(Essai.Actif ? TimeOnly.MaxValue : Calendrier.HeureFin));
     }
 
     public Reunion? LireDerniereTerminee() => Lire("WHERE statut = 1 ORDER BY date DESC LIMIT 1").FirstOrDefault();

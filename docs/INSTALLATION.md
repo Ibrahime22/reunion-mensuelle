@@ -51,6 +51,20 @@ chmod +x mettre-a-jour.sh
 
 Le script sauvegarde d'abord la base (copie dans `sauvegardes-maj/`), garde l'ancienne version, installe la nouvelle sans toucher au fichier `.env`, reconstruit, puis vérifie que le site répond. Si le site ne répond pas, il remet l'ancienne version tout seul. Pour la toute première fois (passage de la 5 à la 6), copiez d'abord `mettre-a-jour.sh` depuis le zip dans le dossier du serveur.
 
+### Copie chiffrée hors du serveur (fortement conseillé)
+
+Chaque nuit, entre 2 h et 5 h (heure de Guinée), le serveur peut chiffrer la base et l'envoyer dans un stockage à part. Pour la régler, dans le dossier du serveur :
+
+```
+bash regler-copie.sh
+```
+
+Le script demande la phrase secrète (à noter sur papier), le stockage (Oracle Object Storage conseillé : gratuit jusqu'à 20 Go ; ou tout stockage compatible S3), le bucket et les deux clés, les écrit dans `.env`, redémarre le site et envoie aussitôt une première copie pour vérifier. Avec Oracle : créez un bucket privé dans le compartiment racine, puis une « clé secrète client » (Profil › Clés secrètes client) ; l'espace de noms (namespace) est affiché sur la page du bucket.
+
+### Site d'essai
+
+Le site d'essai démarre avec le vrai site, à l'adresse `https://essai.votre-domaine` (DuckDNS envoie aussi ce sous-domaine vers le serveur). Il a sa propre base, des membres fictifs, et la réunion du mois y a lieu chaque jour, toute la journée. Le premier compte se crée avec le même code d'installation que le vrai site. Rien n'y est envoyé hors du serveur (pas de copie de nuit, pas de rappels, pas d'alertes).
+
 ### Alertes au président
 
 Le président est prévenu (notification sur ses appareils où les notifications sont activées) si la copie de nuit échoue, si aucune copie n'est faite hors du serveur depuis 36 heures, si la sauvegarde quotidienne échoue ou si le serveur redémarre. Pour recevoir aussi un courriel, remplissez `ALERTE_COURRIEL` et les réglages `SMTP_…` dans `.env` (avec Gmail : `smtp.gmail.com`, port 587, et un « mot de passe d'application » créé dans le compte Google), puis relancez `docker compose up -d`. Paramètres, « État du serveur », montre la version, la dernière copie et la dernière alerte, avec un bouton d'essai.
