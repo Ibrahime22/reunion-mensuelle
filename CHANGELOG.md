@@ -1,5 +1,9 @@
 # Historique des versions
 
+## 6.5.2 — décembre 2026
+
+- **Tableau de bord** : les grands montants des tuiles (somme totale de la réunion) ne sont plus coupés au milieu du mot « GNF » sur un écran d'ordinateur portable
+
 ## 6.5.1 — décembre 2026
 
 - **Paiement en espèces déclaré par le membre** : dans « Payer ma cotisation », le membre choisit Orange Money, Mobile Money ou « En espèces (comptant) » ; pour les espèces, pas de référence, seulement à qui l'argent a été remis (facultatif). Le trésorier confirme quand il a bien reçu l'argent ; le versement est enregistré « Comptant » avec son reçu
